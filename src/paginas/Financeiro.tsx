@@ -59,17 +59,19 @@ export default function Financeiro() {
   }, [igreja?.id])
 
   // saldo de cada caixa até o fim do mês escolhido
+  // campanha tem caixa próprio (aba Campanhas): fica fora do mês, do saldo e do livro-caixa
+  const caixa = useMemo(() => (todos ?? []).filter((l) => !ehDeCampanha(l)), [todos])
   const saldos = useMemo(() => {
-    const ate = (todos ?? []).filter((l) => l.data.slice(0, 7) <= mes)
+    const ate = caixa.filter((l) => l.data.slice(0, 7) <= mes)
     const de = (f?: Fundo) => {
       const x = f ? ate.filter((l) => (l.fundo ?? 'geral') === f) : ate
       return somar(x.filter((l) => !ehSaida(l))) - somar(x.filter(ehSaida))
     }
     return { tudo: de(), geral: de('geral'), missoes: de('missoes'), sete: de('sete') } as Record<Visao, number>
-  }, [todos, mes])
+  }, [caixa, mes])
 
   const contas = useMemo(() => {
-    const ls = (todos ?? []).filter((l) => visao === 'tudo' || (l.fundo ?? 'geral') === visao)
+    const ls = caixa.filter((l) => visao === 'tudo' || (l.fundo ?? 'geral') === visao)
     const doMes = ls.filter((l) => l.data.startsWith(mes))
     const ent = doMes.filter(ehEntrada), sai = doMes.filter(ehSaida)
     const saldo = saldos[visao]
@@ -83,7 +85,7 @@ export default function Financeiro() {
     const porTipo = (Object.keys(ORIGENS) as Origem[]).map((t) => ({ t, v: somar(ent.filter((l) => origemDe(l) === t)) }))
     const dizimistas = new Set(ent.filter((l) => l.tipo === 'dizimo' && !ehDeCampanha(l)).map((l) => l.contribuinte_id ?? l.pessoa_id ?? l.nome)).size
     return { doMes, ent, sai, saldo, meses, porCategoria, porTipo, dizimistas, totEnt: somar(ent), totSai: somar(sai) }
-  }, [todos, mes, visao, saldos])
+  }, [caixa, mes, visao, saldos])
 
   if (!podeFinanceiro(papel)) {
     return <p className="vazio">A tesouraria é visível só pra pastor, tesoureiro e administrador.</p>
@@ -106,7 +108,7 @@ export default function Financeiro() {
     .filter((l) => filtro === 'tudo' || (filtro === 'saidas' ? ehSaida(l) : !ehSaida(l)))
     .filter((l) => !t || [nomeDe(l), l.descricao, l.categoria].some((x) => x?.toLowerCase().includes(t)))
   // livro-caixa: em ordem de data, com saldo correndo a partir do saldo anterior
-  const doCaixa = (todos ?? []).filter((l) => visao === 'tudo' || (l.fundo ?? 'geral') === visao)
+  const doCaixa = caixa.filter((l) => visao === 'tudo' || (l.fundo ?? 'geral') === visao)
   const antes = doCaixa.filter((l) => l.data < `${mes}-01`)
   const saldoAnterior = somar(antes.filter((l) => !ehSaida(l))) - somar(antes.filter(ehSaida))
   const livroFiltrado = filtro !== 'tudo' || !!t
@@ -118,7 +120,7 @@ export default function Financeiro() {
   const fechMes = fechamentos.find((f) => f.mes === mes)
   const fechado = FECHAMENTO_ATIVO && fechMes?.situacao === 'fechado'
   // saldo de todos os caixas no fim do mês (é o que bate com o banco)
-  const saldoFimMes = (() => { const x = (todos ?? []).filter((l) => l.data.slice(0, 7) <= mes); return somar(x.filter((l) => !ehSaida(l))) - somar(x.filter(ehSaida)) })()
+  const saldoFimMes = (() => { const x = caixa.filter((l) => l.data.slice(0, 7) <= mes); return somar(x.filter((l) => !ehSaida(l))) - somar(x.filter(ehSaida)) })()
   const meuNome = equipe.find((e) => e.user_id === userId)?.nome ?? null
   const campanhas = [...new Set((todos ?? []).map((l) => l.campanha?.trim()).filter(Boolean) as string[])].sort()
 
@@ -173,7 +175,7 @@ export default function Financeiro() {
             <div className="meses-chips">
               {MESES.map((nome, i) => {
                 const ym = `${a}-${String(i + 1).padStart(2, '0')}`
-                const tem = (todos ?? []).some((l) => l.data.startsWith(ym))
+                const tem = caixa.some((l) => l.data.startsWith(ym))
                 const trancado = FECHAMENTO_ATIVO && fechamentos.some((f) => f.mes === ym && f.situacao === 'fechado')
                 return (
                   <button key={ym} className={(ym === mes ? 'ativo ' : '') + (tem ? 'tem ' : '') + (trancado ? 'fechado' : '')} onClick={() => setMes(ym)}
@@ -466,7 +468,7 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
           <datalist id="campanhas">{campanhas.map((c) => <option key={c} value={c} />)}</datalist>
         </label>
       )}
-      {!saida && !saldoIni && campanha.trim() && <p className="dica">Entrada da campanha: não conta como dízimo nem oferta e não vai pra relação de dizimistas.</p>}
+      {!saida && !saldoIni && campanha.trim() && <p className="dica">Lançamento da campanha: fica só na aba Campanhas, fora do caixa do mês, dos dízimos e ofertas e da relação.</p>}
       <label>Forma
         <select value={forma} onChange={(e) => setForma(e.target.value as Lancamento['forma'])}>
           {(Object.keys(FORMAS) as Lancamento['forma'][]).map((f) => <option key={f} value={f}>{FORMAS[f]}</option>)}

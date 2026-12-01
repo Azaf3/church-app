@@ -35,8 +35,8 @@ export default function Relatorios() {
     ;(async () => {
       const [p, l, la, k, ag, rel] = await Promise.all([
         supabase.from('pessoas').select('*').eq('igreja_id', id),
-        fin ? supabase.from('lancamentos').select('*').eq('igreja_id', id).gte('data', ini).lte('data', fim) : Promise.resolve({ data: [] }),
-        fin ? supabase.from('lancamentos').select('valor').eq('igreja_id', id).in('tipo', ['dizimo', 'oferta', 'outro']).gte('data', `${mesAnt}-01`).lte('data', `${mesAnt}-31`) : Promise.resolve({ data: [] }),
+        fin ? supabase.from('lancamentos').select('*').eq('igreja_id', id).is('campanha', null).gte('data', ini).lte('data', fim) : Promise.resolve({ data: [] }),
+        fin ? supabase.from('lancamentos').select('valor').eq('igreja_id', id).is('campanha', null).in('tipo', ['dizimo', 'oferta', 'outro']).gte('data', `${mesAnt}-01`).lte('data', `${mesAnt}-31`) : Promise.resolve({ data: [] }),
         supabase.from('contatos').select('id').eq('igreja_id', id).gte('criado_em', iniTs).lte('criado_em', fimTs),
         supabase.from('agenda').select('id').eq('igreja_id', id).eq('feito', true).gte('inicio', iniTs).lte('inicio', fimTs),
         // dizimistas do mês na relação (planilha), quando o caixa não diz quem deu

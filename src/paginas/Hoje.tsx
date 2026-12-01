@@ -56,7 +56,7 @@ export default function Hoje() {
         supabase.from('agenda').select('*').eq('igreja_id', id).eq('feito', false)
           .gte('inicio', inicioDia()).lte('inicio', fimDia()).order('inicio'),
         supabase.from('pessoas').select('*').eq('igreja_id', id).eq('ativo', true),
-        fin ? supabase.from('lancamentos').select('valor').eq('igreja_id', id).in('tipo', ['dizimo', 'oferta', 'outro']).gte('data', `${mes}-01`).lte('data', `${mes}-31`)
+        fin ? supabase.from('lancamentos').select('valor').eq('igreja_id', id).is('campanha', null).in('tipo', ['dizimo', 'oferta', 'outro']).gte('data', `${mes}-01`).lte('data', `${mes}-31`)
           : Promise.resolve({ data: null }),
       ])
       setMinhas(p.data ?? [])

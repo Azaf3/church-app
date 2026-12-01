@@ -32,7 +32,8 @@ export default function TesAno() {
   }, [todos])
 
   const r = useMemo(() => {
-    const ls = (todos ?? []).filter((l) => visao === 'tudo' || (l.fundo ?? 'geral') === visao)
+    // campanha tem caixa próprio (aba Campanhas)
+    const ls = (todos ?? []).filter((l) => !ehDeCampanha(l) && (visao === 'tudo' || (l.fundo ?? 'geral') === visao))
     const saldoAntes = (ym: string) => {
       const x = ls.filter((l) => l.data.slice(0, 7) < ym)
       return somar(x.filter((l) => !ehSaida(l))) - somar(x.filter(ehSaida))
@@ -69,7 +70,6 @@ export default function TesAno() {
     ['Oferta(s)', (m) => m.ofe],
     ['Arrecadação (dízimos + ofertas)', (m) => m.arr, 'forte'],
     ['SETE (mensalidades)', (m) => m.set],
-    ['Campanhas', (m) => m.cam],
     ['Outras entrada(s)', (m) => m.out],
     ['Total de entradas', (m) => m.ent, 'forte'],
     ['Despesas', (m) => m.sai, 'neg'],
@@ -100,7 +100,7 @@ export default function TesAno() {
       <div className="numeros cinco">
         <div className="numero"><span>Dízimos em {ano}</span><strong className="valor">{dinheiro(r.tot('diz'))}</strong><small>média {dinheiro(r.tot('diz') / r.n)}/mês</small></div>
         <div className="numero"><span>Ofertas</span><strong className="valor">{dinheiro(r.tot('ofe'))}</strong><small>média {dinheiro(r.tot('ofe') / r.n)}/mês</small></div>
-        <div className="numero"><span>SETE, campanhas e outras</span><strong className="valor">{dinheiro(r.tot('set') + r.tot('cam') + r.tot('out'))}</strong><small>SETE {dinheiro(r.tot('set'))} · campanhas {dinheiro(r.tot('cam'))} · outras {dinheiro(r.tot('out'))}</small></div>
+        <div className="numero"><span>SETE e outras</span><strong className="valor">{dinheiro(r.tot('set') + r.tot('out'))}</strong><small>SETE {dinheiro(r.tot('set'))} · outras {dinheiro(r.tot('out'))}</small></div>
         <div className="numero"><span>Despesas</span><strong className="valor neg">{dinheiro(r.tot('sai'))}</strong><small>média {dinheiro(r.tot('sai') / r.n)}/mês</small></div>
         <div className="numero saldo-caixa"><span>Saldo atual</span><strong className="valor">{dinheiro(r.ultimo?.fim ?? 0)}</strong><small>{r.ultimo ? `no fim de ${MES3[Number(r.ultimo.ym.slice(5)) - 1]}` : 'sem lançamentos'}</small></div>
       </div>
@@ -109,7 +109,7 @@ export default function TesAno() {
         <h2>Mês a mês</h2>
         <div className="grafico-ano">
           {r.meses.map((m, i) => (
-            <div key={m.ym} className="ga-mes" title={`${MES3[i]}: dízimos ${dinheiro(m.diz)}, ofertas ${dinheiro(m.ofe)}, SETE, campanhas e outras ${dinheiro(m.out + m.set + m.cam)}, despesas ${dinheiro(m.sai)}`}>
+            <div key={m.ym} className="ga-mes" title={`${MES3[i]}: dízimos ${dinheiro(m.diz)}, ofertas ${dinheiro(m.ofe)}, SETE e outras ${dinheiro(m.out + m.set)}, despesas ${dinheiro(m.sai)}`}>
               <div className="ga-barras">
                 <div className="ga-pilha" style={{ height: `${(m.ent / maior) * 100}%` }}>
                   <i className="ga-out" style={{ flexGrow: m.out + m.set + m.cam }} />
@@ -124,7 +124,7 @@ export default function TesAno() {
         </div>
         <div className="legenda">
           <span><i className="ga-diz" /> Dízimos</span><span><i className="ga-ofe" /> Ofertas</span>
-          <span><i className="ga-out" /> SETE, campanhas e outras</span><span><i className="ga-sai" /> Despesas</span>
+          <span><i className="ga-out" /> SETE e outras entradas</span><span><i className="ga-sai" /> Despesas</span>
         </div>
       </section>
 
