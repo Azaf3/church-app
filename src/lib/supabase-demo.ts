@@ -107,7 +107,7 @@ lancamentos.push(
 // relação de dizimistas/ofertantes (código anonimizado, como na planilha)
 const ANO_DEMO = new Date().getFullYear(), MES_DEMO = new Date().getMonth() + 1
 const contribuintes: Linha[] = ['703xxx68FF', '796xxx87GC', '339xxx91GF', '759xxx04RA', '702xxx58TS', '943xxx00MC', '458xxx34DC', '806xxx91IC', '014xxx25LH', '052xxx58NB']
-  .map((codigo, i) => ({ id: 'ct' + i, igreja_id: IG, codigo, nome: null, pessoa_id: i === 0 ? 'p8' : null }))
+  .map((codigo, i) => ({ id: 'ct' + i, igreja_id: IG, codigo, nome: null, pessoa_id: i === 0 ? 'p8' : null, cod_publico: 'C-' + (1000 + ((i * 7919 + 4271) % 9000)) }))
 const contribuicoes: Linha[] = contribuintes.flatMap((c, i) => Array.from({ length: MES_DEMO }, (_, k) => k + 1)
   .filter((m) => i < 5 || (i < 8 && (m + i) % 3 === 0))
   .flatMap((m) => [
@@ -238,6 +238,8 @@ class Consulta {
       const lista = Array.isArray(this.dados) ? this.dados : [this.dados]
       res = lista.map((d: Linha) => ({ id: uid(), criado_em: agora(), ...PADROES[this.tabela], ...d }))
       if (this.tabela === 'pedidos' || this.tabela === 'confirmacoes') res.forEach(preencherAutor)
+      // como o gatilho do banco real: cada contribuinte novo ganha um código sorteado
+      if (this.tabela === 'contribuintes') res.forEach((l) => { while (!l.cod_publico || t.some((x) => x.cod_publico === l.cod_publico)) l.cod_publico = 'C-' + (1000 + Math.floor(Math.random() * 9000)) })
       t.push(...res)
     } else if (this.op === 'update') {
       res = t.filter(casa); res.forEach((l) => Object.assign(l, this.dados, this.tabela === 'pedidos' ? { atualizado_em: agora() } : {}))

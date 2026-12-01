@@ -95,6 +95,7 @@ export interface Contribuinte {
   codigo: string
   nome: string | null
   pessoa_id: string | null
+  cod_publico?: string | null
 }
 
 export interface Contribuicao {

@@ -1229,3 +1229,10 @@ p.ok { margin: 0; }
 .aviso-pedidos span { flex: 1; }
 details.painel > summary { cursor: pointer; list-style: none; }
 details.painel > summary h2 { display: inline; }
+
+/* relação: alternar nomes / códigos */
+.rel-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-bottom: 1rem; }
+.rel-barra .seg { margin: 0; }
+.chave { display: inline-flex; align-items: center; gap: .45rem; font-size: .9rem; color: var(--texto-2, #555); cursor: pointer; }
+.chave input { width: 1.05rem; height: 1.05rem; accent-color: var(--primaria, #2b5cab); }
+.cod-pub { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .02em; }

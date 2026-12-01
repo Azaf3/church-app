@@ -7,6 +7,7 @@ import type { Contribuicao, Contribuinte, Pessoa } from '../lib/tipos'
 import { dinheiro, podeFinanceiro } from '../lib/util'
 import Folha from '../componentes/Folha'
 import TesAbas from '../componentes/TesAbas'
+import { baixarRelacao } from '../lib/planilhaRelacao'
 
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 type Tipo = 'dizimo' | 'oferta'
@@ -26,6 +27,9 @@ export default function TesRelacao() {
   const [busca, setBusca] = useState('')
   const [celula, setCelula] = useState<{ c: Contribuinte; mes: number } | null>(null)
   const [ficha, setFicha] = useState<Contribuinte | 'novo' | null>(null)
+  // relação pra divulgar: código fixo de cada pessoa no lugar do nome
+  const [comCodigo, setComCodigo] = useState(false)
+  const [baixar, setBaixar] = useState(false)
 
   async function carregar() {
     if (!igreja || !podeFinanceiro(papel)) return
@@ -57,8 +61,8 @@ export default function TesRelacao() {
 
   const anos = useMemo(() => [...new Set([...todosValores.map((v) => v.ano), new Date().getFullYear()])].sort(), [todosValores])
 
-  const r = useMemo(() => {
-    const doAno = todosValores.filter((v) => v.ano === ano && v.tipo === tipo)
+  const calcular = (tp: Tipo) => {
+    const doAno = todosValores.filter((v) => v.ano === ano && v.tipo === tp)
     const mapa = new Map<string, (number | null)[]>()
     for (const v of doAno) {
       const linha = mapa.get(v.contribuinte_id) ?? Array(12).fill(null)
@@ -74,9 +78,9 @@ export default function TesRelacao() {
     const daRelacao = (contribuintes ?? []).filter((c) => {
       const t = tiposDe.get(c.id)
       if (!t && soCampanha.has(c.id)) return false
-      if (t) return t.has(tipo) // já contribuiu: aparece na relação do que deu
-      if (/\(dízimos\)$/.test(c.codigo)) return tipo === 'dizimo'
-      if (/\(ofertas\)$/.test(c.codigo)) return tipo === 'oferta'
+      if (t) return t.has(tp) // já contribuiu: aparece na relação do que deu
+      if (/\(dízimos\)$/.test(c.codigo)) return tp === 'dizimo'
+      if (/\(ofertas\)$/.test(c.codigo)) return tp === 'oferta'
       return true // sem valor nenhum ainda: aparece nas duas
     })
     // situação do dizimista, do primeiro dízimo do ano até o último mês com dados da relação:
@@ -99,17 +103,19 @@ export default function TesRelacao() {
     const conta = (s: string) => linhas.filter((l) => l.situacao === s).length
     const nivel = (n: string) => linhas.filter((l) => l.nivel === n).length
     return { linhas, totMes, total: totMes.reduce((s, x) => s + x, 0), ultimoMes, atual, fim, emDia: nivel('emdia'), atencao: nivel('atencao'), afastados: nivel('afastados'), fieis: conta('fieis'), irregulares: conta('irregulares'), nunca: conta('nunca') }
-  }, [contribuintes, todosValores, ano, tipo, soCampanha])
+  }
+  const r = useMemo(() => calcular(tipo), [contribuintes, todosValores, ano, tipo, soCampanha])
 
   if (!podeFinanceiro(papel)) return <p className="vazio">A tesouraria é visível só pra pastor, tesoureiro e administrador.</p>
   if (!contribuintes) return <div className="spinner" />
 
   const nomeDe = (c: Contribuinte) => pessoas.find((p) => p.id === c.pessoa_id)?.nome ?? c.nome ?? c.codigo
+  const codDe = (c: Contribuinte) => c.cod_publico ?? '—'
   const t = busca.trim().toLowerCase()
   const lista = r.linhas
     .filter((l) => filtro === 'todos' || (['emdia', 'atencao', 'afastados'].includes(filtro) ? l.nivel === filtro : l.situacao === filtro))
-    .filter((l) => !t || [nomeDe(l.c), l.c.codigo].some((x) => x.toLowerCase().includes(t)))
-    .sort((a, b) => b.total - a.total || nomeDe(a.c).localeCompare(nomeDe(b.c)))
+    .filter((l) => !t || [nomeDe(l.c), l.c.codigo, codDe(l.c)].some((x) => x.toLowerCase().includes(t)))
+    .sort((a, b) => comCodigo ? codDe(a.c).localeCompare(codDe(b.c)) : b.total - a.total || nomeDe(a.c).localeCompare(nomeDe(b.c)))
   const maior = Math.max(1, ...r.totMes)
   const comValor = r.fieis + r.irregulares
   const valorCel = celula ? valores.find((v) => v.contribuinte_id === celula.c.id && v.ano === ano && v.mes === celula.mes && v.tipo === tipo) : undefined
@@ -124,6 +130,7 @@ export default function TesRelacao() {
             {anos.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
           <Link className="btn" to="/financeiro/importar?volta=relacao" title="A relação da planilha substitui a do ano inteiro">Subir planilha da relação</Link>
+          <button className="btn" onClick={() => setBaixar(true)}>Baixar planilha</button>
           <button className="btn" onClick={() => window.print()}>Imprimir / PDF</button>
           <button className="btn btn-primario" onClick={() => setFicha('novo')}>+ Cadastrar dizimista/ofertante</button>
         </div>
@@ -131,9 +138,14 @@ export default function TesRelacao() {
       <TesAbas />
       <p className="so-impressao">{igreja?.nome} · Relação de {tipo === 'dizimo' ? 'dizimistas' : 'ofertantes'} · {ano}</p>
 
-      <div className="seg sem-impressao">
-        <button className={tipo === 'dizimo' ? 'ativo' : ''} onClick={() => { setTipo('dizimo'); setFiltro('todos') }}>Dizimistas</button>
-        <button className={tipo === 'oferta' ? 'ativo' : ''} onClick={() => { setTipo('oferta'); setFiltro('todos') }}>Ofertantes</button>
+      <div className="rel-barra sem-impressao">
+        <div className="seg">
+          <button className={tipo === 'dizimo' ? 'ativo' : ''} onClick={() => { setTipo('dizimo'); setFiltro('todos') }}>Dizimistas</button>
+          <button className={tipo === 'oferta' ? 'ativo' : ''} onClick={() => { setTipo('oferta'); setFiltro('todos') }}>Ofertantes</button>
+        </div>
+        <label className="chave" title="Pra imprimir ou mostrar a relação sem os nomes">
+          <input type="checkbox" checked={comCodigo} onChange={(e) => setComCodigo(e.target.checked)} /> Mostrar códigos no lugar dos nomes
+        </label>
       </div>
 
       {contribuintes.length === 0 ? (
@@ -183,16 +195,17 @@ export default function TesRelacao() {
           <section className="painel">
             <div className="lista-topo">
               <h2>Relação {filtro !== 'todos' && <small className="suave">· {({ fieis: 'fiéis', nunca: 'sem contribuição', irregulares: 'irregulares', emdia: 'em dia', atencao: 'faltou 1 mês', afastados: 'inadimplentes' } as Record<string, string>)[filtro]}</small>}</h2>
-              <input className="busca sem-impressao" type="search" placeholder="Buscar nome ou código" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <input className="busca sem-impressao" type="search" placeholder={comCodigo ? 'Buscar código' : 'Buscar nome ou código'} value={busca} onChange={(e) => setBusca(e.target.value)} />
             </div>
             <p className="dica sem-impressao">Toque num mês pra lançar, corrigir ou tirar um valor. Toque no nome pra ligar à ficha da pessoa.</p>
             <div className="tabela-rolar">
               <table className="tabela-ano tabela-relacao">
-                <thead><tr><th>Contribuinte</th>{tipo === 'dizimo' && <th className="esq">Situação</th>}{MES3.map((m, i) => <th key={m} className={faixa(i)}>{m}</th>)}<th>Total</th></tr></thead>
+                <thead><tr><th>{comCodigo ? 'Código' : 'Contribuinte'}</th>{tipo === 'dizimo' && <th className="esq">Situação</th>}{MES3.map((m, i) => <th key={m} className={faixa(i)}>{m}</th>)}<th>Total</th></tr></thead>
                 <tbody>
                   {lista.map((l) => (
                     <tr key={l.c.id}>
-                      <th><button className="link-nome" onClick={() => setFicha(l.c)}>{nomeDe(l.c)}{(l.c.pessoa_id || l.c.nome) && l.c.codigo.replace(MARCA_REL, '') !== nomeDe(l.c) ? <small>{l.c.codigo.replace(MARCA_REL, '')}</small> : null}</button></th>
+                      <th><button className="link-nome" onClick={() => setFicha(l.c)}>{comCodigo ? <span className="cod-pub">{codDe(l.c)}</span>
+                        : <>{nomeDe(l.c)}<small>{codDe(l.c)}</small></>}</button></th>
                       {tipo === 'dizimo' && (
                         <td className="esq sit-td">{l.nivel === 'nunca' ? <span className="sit-tag cinza">sem dízimo</span>
                           : l.nivel === 'emdia' ? <span className="sit-tag ok">em dia</span>
@@ -224,6 +237,22 @@ export default function TesRelacao() {
             else if (valor) await supabase.from('contribuicoes').insert({ igreja_id: igreja!.id, contribuinte_id: celula.c.id, ano, mes: celula.mes, tipo, valor })
             setCelula(null); carregar()
           }} />}
+      </Folha>
+
+      <Folha titulo="Baixar planilha da relação" aberta={baixar} fechar={() => setBaixar(false)}>
+        {baixar && <div className="form">
+          <p className="dica">Sai um arquivo Excel de {ano} com duas abas, Dizimistas e Ofertantes, igual à relação do app: valores por mês, total e situação.</p>
+          {[true, false].map((cod) => (
+            <button key={String(cod)} className={'btn' + (cod ? ' btn-primario' : '')} onClick={async () => {
+              await baixarRelacao({ igreja: igreja?.nome ?? '', ano, comCodigo: cod, abas: (['dizimo', 'oferta'] as Tipo[]).map((tp) => {
+                const x = calcular(tp)
+                return { tipo: tp, fim: x.fim, totMes: x.totMes, linhas: x.linhas.map((l) => ({ nome: cod ? codDe(l.c) : nomeDe(l.c), cod: codDe(l.c), vals: l.vals, total: l.total, nivel: l.nivel, faltando: l.faltando })) }
+              }) })
+              setBaixar(false)
+            }}>{cod ? 'Com códigos (para divulgar)' : 'Com nomes (só pra tesouraria)'}</button>
+          ))}
+          <p className="dica">Os códigos são fixos: cada pessoa tem sempre o mesmo. Só admin, pastor e tesoureiro veem quem é quem.</p>
+        </div>}
       </Folha>
 
       <Folha titulo={ficha === 'novo' ? 'Cadastrar dizimista/ofertante' : 'Dizimista/ofertante'} aberta={!!ficha} fechar={() => setFicha(null)}>
@@ -289,6 +318,7 @@ function FormContribuinte({ inicial, pessoas, salvar, apagar }: {
   }
   return (
     <form className="form" onSubmit={enviar}>
+      {inicial?.cod_publico && <p className="imp-saldo">Código na relação divulgada: <b>{inicial.cod_publico}</b></p>}
       <label>Nome<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome como vai aparecer na relação" autoFocus={!inicial} /></label>
       <fieldset className="pergunta">
         <legend>Entra na relação de</legend>
