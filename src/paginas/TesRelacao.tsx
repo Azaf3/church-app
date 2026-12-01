@@ -79,22 +79,26 @@ export default function TesRelacao() {
       if (/\(ofertas\)$/.test(c.codigo)) return tipo === 'oferta'
       return true // sem valor nenhum ainda: aparece nas duas
     })
-    // situação do dizimista: em dia (deu neste mês ou no passado), atenção (último há 2 meses), afastado (3 meses ou mais)
+    // situação do dizimista, do primeiro dízimo do ano até o último mês com dados da relação:
+    // em dia = todos os meses; atenção = faltou 1 mês; inadimplente = faltaram 2 meses ou mais
     const hoje = new Date()
     const atual = ano < hoje.getFullYear() ? 12 : ano > hoje.getFullYear() ? 1 : hoje.getMonth() + 1
+    const fim = Math.min(ultimoMes || atual, atual)
     const linhas = daRelacao.map((c) => {
       const vals = mapa.get(c.id) ?? Array(12).fill(null)
       const meses = vals.filter((x) => x).length
       const total = vals.reduce((s: number, x) => s + (x ?? 0), 0)
       const situacao = meses === 0 ? 'nunca' : ultimoMes && meses >= Math.ceil(ultimoMes * 0.75) ? 'fieis' : 'irregulares'
       const ultimo = vals.reduce((u: number, x, k) => (x ? k + 1 : u), 0)
-      const nivel = meses === 0 ? 'nunca' : ultimo >= atual - 1 ? 'emdia' : ultimo === atual - 2 ? 'atencao' : 'afastados'
-      return { c, vals, meses, total, situacao, ultimo, nivel }
+      const primeiro = vals.findIndex((x) => x) + 1
+      const faltando = primeiro ? Array.from({ length: Math.max(0, fim - primeiro + 1) }, (_, k) => primeiro + k).filter((m) => !vals[m - 1]) : []
+      const nivel = meses === 0 ? 'nunca' : faltando.length === 0 ? 'emdia' : faltando.length === 1 ? 'atencao' : 'afastados'
+      return { c, vals, meses, total, situacao, ultimo, nivel, faltando }
     })
     const totMes = Array.from({ length: 12 }, (_, k) => linhas.reduce((s, l) => s + (l.vals[k] ?? 0), 0))
     const conta = (s: string) => linhas.filter((l) => l.situacao === s).length
     const nivel = (n: string) => linhas.filter((l) => l.nivel === n).length
-    return { linhas, totMes, total: totMes.reduce((s, x) => s + x, 0), ultimoMes, atual, emDia: nivel('emdia'), atencao: nivel('atencao'), afastados: nivel('afastados'), fieis: conta('fieis'), irregulares: conta('irregulares'), nunca: conta('nunca') }
+    return { linhas, totMes, total: totMes.reduce((s, x) => s + x, 0), ultimoMes, atual, fim, emDia: nivel('emdia'), atencao: nivel('atencao'), afastados: nivel('afastados'), fieis: conta('fieis'), irregulares: conta('irregulares'), nunca: conta('nunca') }
   }, [contribuintes, todosValores, ano, tipo, soCampanha])
 
   if (!podeFinanceiro(papel)) return <p className="vazio">A tesouraria é visível só pra pastor, tesoureiro e administrador.</p>
@@ -121,7 +125,7 @@ export default function TesRelacao() {
           </select>
           <Link className="btn" to="/financeiro/importar?volta=relacao" title="A relação da planilha substitui a do ano inteiro">Subir planilha da relação</Link>
           <button className="btn" onClick={() => window.print()}>Imprimir / PDF</button>
-          <button className="btn btn-primario" onClick={() => setFicha('novo')}>+ Contribuinte</button>
+          <button className="btn btn-primario" onClick={() => setFicha('novo')}>+ Cadastrar dizimista/ofertante</button>
         </div>
       </div>
       <TesAbas />
@@ -145,11 +149,11 @@ export default function TesRelacao() {
             {tipo === 'dizimo' ? (
               <>
                 <button className={'numero' + (filtro === 'emdia' ? ' ativo' : '')} onClick={() => setFiltro(filtro === 'emdia' ? 'todos' : 'emdia')}>
-                  <span>🟢 Em dia</span><strong className="pos">{r.emDia}</strong><small>deram em {MES3[Math.max(0, r.atual - 2)]} ou {MES3[r.atual - 1]}</small></button>
+                  <span>🟢 Em dia</span><strong className="pos">{r.emDia}</strong><small>todos os meses até {MES3[Math.max(0, r.fim - 1)]}</small></button>
                 <button className={'numero' + (filtro === 'atencao' ? ' ativo' : '')} onClick={() => setFiltro(filtro === 'atencao' ? 'todos' : 'atencao')}>
-                  <span>🟡 Atenção</span><strong className="ambar">{r.atencao}</strong><small>último dízimo há 2 meses</small></button>
+                  <span>🟡 Faltou 1 mês</span><strong className="ambar">{r.atencao}</strong><small>deixou de dar em um mês</small></button>
                 <button className={'numero' + (filtro === 'afastados' ? ' ativo' : '')} onClick={() => setFiltro(filtro === 'afastados' ? 'todos' : 'afastados')}>
-                  <span>🔴 Afastados do dízimo</span><strong className={r.afastados ? 'neg' : ''}>{r.afastados}</strong><small>3 meses ou mais sem dízimo</small></button>
+                  <span>🔴 Inadimplentes</span><strong className={r.afastados ? 'neg' : ''}>{r.afastados}</strong><small>2 meses ou mais sem dízimo</small></button>
               </>
             ) : (
               <>
@@ -178,7 +182,7 @@ export default function TesRelacao() {
 
           <section className="painel">
             <div className="lista-topo">
-              <h2>Relação {filtro !== 'todos' && <small className="suave">· {({ fieis: 'fiéis', nunca: 'sem contribuição', irregulares: 'irregulares', emdia: 'em dia', atencao: 'atenção', afastados: 'afastados do dízimo' } as Record<string, string>)[filtro]}</small>}</h2>
+              <h2>Relação {filtro !== 'todos' && <small className="suave">· {({ fieis: 'fiéis', nunca: 'sem contribuição', irregulares: 'irregulares', emdia: 'em dia', atencao: 'faltou 1 mês', afastados: 'inadimplentes' } as Record<string, string>)[filtro]}</small>}</h2>
               <input className="busca sem-impressao" type="search" placeholder="Buscar nome ou código" value={busca} onChange={(e) => setBusca(e.target.value)} />
             </div>
             <p className="dica sem-impressao">Toque num mês pra lançar, corrigir ou tirar um valor. Toque no nome pra ligar à ficha da pessoa.</p>
@@ -188,11 +192,12 @@ export default function TesRelacao() {
                 <tbody>
                   {lista.map((l) => (
                     <tr key={l.c.id}>
-                      <th><button className="link-nome" onClick={() => setFicha(l.c)}>{nomeDe(l.c)}{l.c.pessoa_id || l.c.nome ? <small>{l.c.codigo}</small> : null}</button></th>
+                      <th><button className="link-nome" onClick={() => setFicha(l.c)}>{nomeDe(l.c)}{(l.c.pessoa_id || l.c.nome) && l.c.codigo.replace(MARCA_REL, '') !== nomeDe(l.c) ? <small>{l.c.codigo.replace(MARCA_REL, '')}</small> : null}</button></th>
                       {tipo === 'dizimo' && (
                         <td className="esq sit-td">{l.nivel === 'nunca' ? <span className="sit-tag cinza">sem dízimo</span>
                           : l.nivel === 'emdia' ? <span className="sit-tag ok">em dia</span>
-                            : <span className={'sit-tag ' + (l.nivel === 'atencao' ? 'aviso' : 'atraso')}>desde {MES3[l.ultimo - 1]}</span>}</td>
+                            : <span className={'sit-tag ' + (l.nivel === 'atencao' ? 'aviso' : 'atraso')} title={'Sem dízimo em: ' + l.faltando.map((m) => MES3[m - 1]).join(', ')}>
+                            {l.nivel === 'atencao' ? `faltou ${MES3[l.faltando[0] - 1]}` : `faltam ${l.faltando.length} meses`}</span>}</td>
                       )}
                       {l.vals.map((v, k) => (
                         <td key={k} className={faixa(k)}><button className={'cel' + (v ? ' cheia' : '')} onClick={() => setCelula({ c: l.c, mes: k + 1 })}>{v ? numero(v) : '·'}</button></td>
@@ -221,13 +226,13 @@ export default function TesRelacao() {
           }} />}
       </Folha>
 
-      <Folha titulo={ficha === 'novo' ? 'Novo contribuinte' : 'Contribuinte'} aberta={!!ficha} fechar={() => setFicha(null)}>
+      <Folha titulo={ficha === 'novo' ? 'Cadastrar dizimista/ofertante' : 'Dizimista/ofertante'} aberta={!!ficha} fechar={() => setFicha(null)}>
         {ficha && <FormContribuinte key={ficha === 'novo' ? 'novo' : ficha.id} inicial={ficha === 'novo' ? null : ficha} pessoas={pessoas}
           salvar={async (x) => {
             const { error } = ficha === 'novo'
               ? await supabase.from('contribuintes').insert({ igreja_id: igreja!.id, ...x })
               : await supabase.from('contribuintes').update(x).eq('id', ficha.id)
-            if (error) return /unique|duplicate/.test(error.message) ? 'Já existe um contribuinte com esse código.' : 'Não deu pra salvar.'
+            if (error) return /unique|duplicate/.test(error.message) ? 'Já existe alguém com esse nome ou código na relação.' : 'Não deu pra salvar.'
             setFicha(null); carregar(); return null
           }}
           apagar={ficha === 'novo' ? undefined : async () => { await supabase.from('contribuintes').delete().eq('id', ficha.id); setFicha(null); carregar() }} />}
@@ -261,37 +266,49 @@ function FormValor({ atual, tipo, doCaixa, salvar }: { atual?: Contribuicao; tip
   )
 }
 
+const MARCA_REL = /\s*\((dízimos|ofertas)\)$/
 function FormContribuinte({ inicial, pessoas, salvar, apagar }: {
   inicial: Contribuinte | null; pessoas: Pessoa[]
   salvar: (x: { codigo: string; nome: string | null; pessoa_id: string | null }) => Promise<string | null>; apagar?: () => void
 }) {
-  const [codigo, setCodigo] = useState(inicial?.codigo ?? '')
+  const marca = inicial?.codigo.match(MARCA_REL)?.[1]
   const [nome, setNome] = useState(inicial?.nome ?? '')
+  const [codigo, setCodigo] = useState(inicial ? inicial.codigo.replace(MARCA_REL, '') : '')
+  const [onde, setOnde] = useState<'ambas' | 'dízimos' | 'ofertas'>(marca === 'dízimos' ? 'dízimos' : marca === 'ofertas' ? 'ofertas' : 'ambas')
   const [pessoaId, setPessoaId] = useState(inicial?.pessoa_id ?? '')
   const [erro, setErro] = useState('')
   const [confirmar, setConfirmar] = useState(false)
   async function enviar(e: FormEvent) {
     e.preventDefault()
     const pessoa = pessoas.find((p) => p.id === pessoaId)
-    const cod = codigo.trim() || nome.trim() || pessoa?.nome || ''
-    if (!cod) { setErro('Coloque um código ou um nome.'); return }
-    setErro((await salvar({ codigo: cod, nome: nome.trim() || null, pessoa_id: pessoaId || null })) ?? '')
+    const base = codigo.trim() || nome.trim() || pessoa?.nome || ''
+    if (!base) { setErro('Coloque o nome da pessoa.'); return }
+    // quem ainda não deu nada aparece só na relação escolhida (a marca fica no código)
+    const cod = onde === 'ambas' ? base : `${base} (${onde})`
+    setErro((await salvar({ codigo: cod, nome: nome.trim() || pessoa?.nome || null, pessoa_id: pessoaId || null })) ?? '')
   }
   return (
     <form className="form" onSubmit={enviar}>
-      <label>Código<input value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Como está na planilha (pode ser anonimizado)" /></label>
-      <label>Nome (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} /></label>
-      <label>Ficha da pessoa (opcional)
-        <select value={pessoaId} onChange={(e) => setPessoaId(e.target.value)}>
+      <label>Nome<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome como vai aparecer na relação" autoFocus={!inicial} /></label>
+      <fieldset className="pergunta">
+        <legend>Entra na relação de</legend>
+        <div className="seg">
+          <button type="button" className={onde === 'dízimos' ? 'ativo' : ''} onClick={() => setOnde('dízimos')}>Dizimistas</button>
+          <button type="button" className={onde === 'ofertas' ? 'ativo' : ''} onClick={() => setOnde('ofertas')}>Ofertantes</button>
+          <button type="button" className={onde === 'ambas' ? 'ativo' : ''} onClick={() => setOnde('ambas')}>As duas</button>
+        </div>
+      </fieldset>
+      <label>Ficha de membro<select value={pessoaId} onChange={(e) => setPessoaId(e.target.value)}>
           <option value="">Não ligar a uma ficha</option>
           {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
         </select>
       </label>
+      <label>Código<input value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="Opcional. Ex.: código anonimizado da planilha" /></label>
       {erro && <p className="erro">{erro}</p>}
       <button className="btn btn-primario">Salvar</button>
       {apagar && (!confirmar
         ? <button type="button" className="btn btn-perigo" onClick={() => setConfirmar(true)}>Tirar da relação</button>
-        : <div className="cartao"><span>Tirar este contribuinte e todos os valores dele? Não dá pra desfazer.</span>
+        : <div className="cartao"><span>Tirar esta pessoa e todos os valores dela da relação? Não dá pra desfazer.</span>
           <div className="acoes"><button type="button" className="btn btn-perigo" onClick={apagar}>Sim, tirar</button>
             <button type="button" className="btn" onClick={() => setConfirmar(false)}>Cancelar</button></div></div>)}
     </form>
