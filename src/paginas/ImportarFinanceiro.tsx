@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { buscarTudo } from '../lib/buscarTudo'
 import { useSessao } from '../lib/sessao'
 import {
-  CAMPOS_FIN, acharCabecalho, chaveLancamento, lerArquivo, lerRelacoes, lerTodasAbas, montarLinhas,
+  CAMPOS_FIN, acharCabecalho, chaveLancamento, chaveNome, lerArquivo, lerRelacoes, lerTodasAbas, montarLinhas, planoDaRelacao,
   type LinhaFin, type Mapa, type PessoaRef, type Tabela,
 } from '../lib/importarFinanceiro'
 import { ENTRADAS, FUNDOS, NOMES_CATEGORIAS, mesCurto, somar, type Fundo } from '../lib/tesouraria'
@@ -101,7 +101,8 @@ export default function ImportarFinanceiro() {
       if (!lidas.length) { setErro('Essa planilha está vazia.'); return }
       setArquivo(f.name); setAbas(lidas)
       const auto = lerTodasAbas(lidas, pessoas, ANO)
-      setModo(auto.linhas.some((l) => l.data) ? 'todas' : 'uma')
+      // livro-caixa com datas, ou só a relação de dizimistas/ofertantes: o app entende sozinho
+      setModo(auto.linhas.some((l) => l.data) || lerRelacoes(lidas).length > 0 ? 'todas' : 'uma')
       usarAba(lidas, 0)
       setEstado('conferir')
     } catch (err) {
@@ -127,8 +128,14 @@ export default function ImportarFinanceiro() {
     const c: Record<string, number> = {}
     for (const l of linhas) if (l.data) c[l.data.slice(0, 4)] = (c[l.data.slice(0, 4)] ?? 0) + 1
     const melhor = Object.entries(c).sort((x, y) => y[1] - x[1])[0]
-    return melhor ? Number(melhor[0]) : ANO
-  }, [linhas])
+    if (melhor) return Number(melhor[0])
+    // só a relação: o ano vem do título ("Relação de Dizimista(s) - ano 2026")
+    for (const a of abas) for (const r of a.tabela.slice(0, 8)) for (const v of r ?? []) {
+      const m = /ano\s*(20\d\d)/i.exec(String(v ?? ''))
+      if (m) return Number(m[1])
+    }
+    return ANO
+  }, [linhas, abas])
   const entendeu = modo === 'todas'
     ? vao.length > 0 || relacoes.length > 0
     : (mapa.valor !== undefined || mapa.entrada !== undefined) && mapa.data !== undefined && vao.length > 0
@@ -169,30 +176,47 @@ export default function ImportarFinanceiro() {
     // relação: o ano/tipo da planilha substitui o que havia
     let nRel = 0
     if (relacoes.length) {
-      const { data: jaTem } = await buscarTudo<{ id: string; codigo: string }>((de, ate) => supabase.from('contribuintes').select('id, codigo').eq('igreja_id', igreja!.id).order('id').range(de, ate))
-      const ids = new Map(((jaTem ?? []) as { id: string; codigo: string }[]).map((c) => [c.codigo, c.id]))
-      const novos = [...new Set(relacoes.flatMap((r) => r.linhas.map((l) => l.codigo)))].filter((c) => !ids.has(c))
-      if (novos.length) {
-        const { data: criados, error } = await supabase.from('contribuintes')
-          .insert(novos.map((codigo) => ({ igreja_id: igreja!.id, codigo }))).select('id, codigo')
-        if (error) { setErro(/relation|does not exist|schema cache/.test(error.message) ? 'Falta rodar a migração mais nova no Supabase.' : 'Não consegui gravar a relação de dizimistas.'); setEstado('conferir'); return }
-        for (const c of (criados ?? []) as { id: string; codigo: string }[]) ids.set(c.codigo, c.id)
+      const plano = planoDaRelacao(relacoes)
+      const { data: jaTem } = await buscarTudo<{ id: string; codigo: string; nome: string | null }>((de, ate) => supabase.from('contribuintes').select('id, codigo, nome').eq('igreja_id', igreja!.id).order('id').range(de, ate))
+      // reconhece a pessoa pelo código ou pelo nome (a planilha pode vir com nomes ou com códigos)
+      const porCodigo = new Map<string, string>(), porNome = new Map<string, string>()
+      for (const c of (jaTem ?? []) as { id: string; codigo: string; nome: string | null }[]) {
+        porCodigo.set(c.codigo, c.id)
+        for (const n of [c.nome, c.codigo]) if (n && !porNome.has(chaveNome(n))) porNome.set(chaveNome(n), c.id)
       }
+      const achar = (p: { codigo: string; nome: string | null }) => porCodigo.get(p.codigo) ?? (p.nome ? porNome.get(chaveNome(p.nome)) : undefined)
+      const novos = plano.contribuintes.filter((p) => !achar(p))
+      for (let i = 0; i < novos.length; i += 200) {
+        const { data: criados, error } = await supabase.from('contribuintes')
+          .insert(novos.slice(i, i + 200).map((p) => ({ igreja_id: igreja!.id, codigo: p.codigo, nome: p.nome }))).select('id, codigo')
+        if (error) { setErro(/relation|does not exist|schema cache/.test(error.message) ? 'Falta rodar a migração mais nova no Supabase.' : 'Não consegui gravar a relação de dizimistas.'); setEstado('conferir'); return }
+        for (const c of (criados ?? []) as { id: string; codigo: string }[]) porCodigo.set(c.codigo, c.id)
+      }
+      const idDe = new Map(plano.contribuintes.map((p) => [p.codigo, achar(p)!]))
       for (const r of relacoes) {
         await supabase.from('contribuicoes').delete().eq('igreja_id', igreja!.id).eq('ano', anoArquivo).eq('tipo', r.tipo)
-        const regs = r.linhas.flatMap((l) => l.valores.map((v, k) => (v ? {
-          igreja_id: igreja!.id, contribuinte_id: ids.get(l.codigo)!, ano: anoArquivo, mes: k + 1, tipo: r.tipo, valor: v,
-        } : null)).filter(Boolean))
         // a mesma pessoa pode aparecer em duas linhas: soma
-        const soma = new Map<string, { contribuinte_id: string; mes: number; valor: number } & Record<string, unknown>>()
-        for (const x of regs as { contribuinte_id: string; mes: number; valor: number }[]) {
-          const k = x.contribuinte_id + '|' + x.mes
-          const j = soma.get(k); if (j) j.valor = Math.round((j.valor + x.valor) * 100) / 100; else soma.set(k, { ...x })
+        const soma = new Map<string, { igreja_id: string; contribuinte_id: string; ano: number; mes: number; tipo: string; valor: number }>()
+        for (const v of plano.valores.filter((x) => x.tipo === r.tipo)) {
+          const contribuinte_id = idDe.get(v.codigo)!
+          const k = contribuinte_id + '|' + v.mes
+          const j = soma.get(k)
+          if (j) j.valor = Math.round((j.valor + v.valor) * 100) / 100
+          else soma.set(k, { igreja_id: igreja!.id, contribuinte_id, ano: anoArquivo, mes: v.mes, tipo: r.tipo, valor: v.valor })
         }
         const lista = [...soma.values()]
         for (let i = 0; i < lista.length; i += 200) await supabase.from('contribuicoes').insert(lista.slice(i, i + 200))
         nRel += new Set(lista.map((x) => x.contribuinte_id)).size
       }
+      // quem ficou de fora da planilha nova, sem valor em nenhum ano e sem lançamento no caixa, sai da relação
+      const naPlanilha = new Set(idDe.values())
+      const [comValor, comLanc] = await Promise.all([
+        buscarTudo<{ contribuinte_id: string }>((de, ate) => supabase.from('contribuicoes').select('contribuinte_id').eq('igreja_id', igreja!.id).order('id').range(de, ate)),
+        buscarTudo<{ contribuinte_id: string }>((de, ate) => supabase.from('lancamentos').select('contribuinte_id').eq('igreja_id', igreja!.id).not('contribuinte_id', 'is', null).order('id').range(de, ate)),
+      ])
+      const usados = new Set([...(comValor.data ?? []), ...(comLanc.data ?? [])].map((x) => x.contribuinte_id))
+      const sobras = ((jaTem ?? []) as { id: string }[]).map((c) => c.id).filter((id) => !naPlanilha.has(id) && !usados.has(id))
+      for (let i = 0; i < sobras.length; i += 100) await supabase.from('contribuintes').delete().in('id', sobras.slice(i, i + 100))
     }
     setImportados({ n: registros.length, rel: nRel })
     setEstado('pronto')

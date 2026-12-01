@@ -11,7 +11,12 @@ export const supabaseConfigurado = Boolean(url && key)
 export const supabase = createClient(
   url || 'https://configure-o-env.supabase.co',
   key || 'sem-chave',
-  { db: { schema: 'igreja' } },
+  {
+    db: { schema: 'igreja' },
+    // Nome próprio pra guardar o login: outros sites no mesmo endereço (azaf3.github.io) e no mesmo
+    // projeto do Supabase usam o nome padrão, e um login apagava o do outro.
+    auth: { storageKey: 'icesp-igreja-login' },
+  },
 )
 
 // Cliente descartável pra criar o login de outra pessoa sem deslogar quem está usando

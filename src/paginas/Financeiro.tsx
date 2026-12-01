@@ -5,7 +5,7 @@ import { buscarTudo } from '../lib/buscarTudo'
 import { useSessao } from '../lib/sessao'
 import type { Contribuinte, Fechamento, Lancamento, Pessoa } from '../lib/tipos'
 import { MESES, dataBR, dinheiro, hojeISO, podeFinanceiro } from '../lib/util'
-import { ENTRADAS, ORIGENS, origemDe, type Origem, FORMAS, FUNDOS, NOMES_CATEGORIAS, OUTRAS, adivinharCategoria, ehEntrada, ehSaida, ehSaldoInicial, mesCurto, mesesAte, somar, type Fundo } from '../lib/tesouraria'
+import { ENTRADAS, ORIGENS, ehDeCampanha, origemDe, type Origem, FORMAS, FUNDOS, NOMES_CATEGORIAS, OUTRAS, adivinharCategoria, ehEntrada, ehSaida, ehSaldoInicial, mesCurto, mesesAte, somar, type Fundo } from '../lib/tesouraria'
 import Folha from '../componentes/Folha'
 import Contador from '../componentes/Contador'
 import Icone from '../componentes/Icone'
@@ -81,7 +81,7 @@ export default function Financeiro() {
       const c = l.categoria || OUTRAS; acc[c] = (acc[c] ?? 0) + Number(l.valor); return acc
     }, {})).sort((a, b) => b[1] - a[1])
     const porTipo = (Object.keys(ORIGENS) as Origem[]).map((t) => ({ t, v: somar(ent.filter((l) => origemDe(l) === t)) }))
-    const dizimistas = new Set(ent.filter((l) => l.tipo === 'dizimo').map((l) => l.contribuinte_id ?? l.pessoa_id ?? l.nome)).size
+    const dizimistas = new Set(ent.filter((l) => l.tipo === 'dizimo' && !ehDeCampanha(l)).map((l) => l.contribuinte_id ?? l.pessoa_id ?? l.nome)).size
     return { doMes, ent, sai, saldo, meses, porCategoria, porTipo, dizimistas, totEnt: somar(ent), totSai: somar(sai) }
   }, [todos, mes, visao, saldos])
 
@@ -222,7 +222,12 @@ export default function Financeiro() {
               <i className="ic-redondo"><Icone nome="seta_cima" tam={20} /></i>
               <span>Entradas do mês</span>
               <strong className="valor pos"><Contador valor={contas.totEnt} formato={dinheiro} /></strong>
-              <small>dízimos {dinheiro(contas.porTipo[0].v)} · ofertas {dinheiro(contas.porTipo[1].v)}{contas.porTipo[3].v > 0 ? ` · SETE ${dinheiro(contas.porTipo[3].v)}` : ''}{contas.porTipo[2].v > 0 ? ` · outras ${dinheiro(contas.porTipo[2].v)}` : ''}</small>
+              <small>{(() => {
+                const v = (t: Origem) => contas.porTipo.find((x) => x.t === t)?.v ?? 0
+                return [`dízimos ${dinheiro(v('dizimo'))}`, `ofertas ${dinheiro(v('oferta'))}`,
+                  v('sete') > 0 && `SETE ${dinheiro(v('sete'))}`, v('campanha') > 0 && `campanhas ${dinheiro(v('campanha'))}`,
+                  v('outro') > 0 && `outras ${dinheiro(v('outro'))}`].filter(Boolean).join(' · ')
+              })()}</small>
             </div>
             <div className="numero com-icone">
               <i className="ic-redondo neg"><Icone nome="seta_baixo" tam={20} /></i>

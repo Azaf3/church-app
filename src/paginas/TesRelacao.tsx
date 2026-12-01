@@ -17,6 +17,7 @@ export default function TesRelacao() {
   const [contribuintes, setContribuintes] = useState<Contribuinte[] | null>(null)
   const [valores, setValores] = useState<Contribuicao[]>([])
   const [doCaixa, setDoCaixa] = useState<Contribuicao[]>([])
+  const [soCampanha, setSoCampanha] = useState<Set<string>>(new Set())
   const todosValores = useMemo(() => [...valores, ...doCaixa], [valores, doCaixa])
   const [pessoas, setPessoas] = useState<Pessoa[]>([])
   const [ano, setAno] = useState(new Date().getFullYear())
@@ -32,10 +33,16 @@ export default function TesRelacao() {
       buscarTudo<Contribuinte>((de, ate) => supabase.from('contribuintes').select('*').eq('igreja_id', igreja.id).order('codigo').order('id').range(de, ate)),
       buscarTudo<Contribuicao>((de, ate) => supabase.from('contribuicoes').select('*').eq('igreja_id', igreja.id).order('id').range(de, ate)),
       // dízimos e ofertas lançados no caixa já com o contribuinte
-      buscarTudo<{ id: string; contribuinte_id: string; data: string; valor: number; tipo: string }>((de, ate) => supabase.from('lancamentos')
-        .select('id, contribuinte_id, data, valor, tipo').eq('igreja_id', igreja.id).not('contribuinte_id', 'is', null).order('id').range(de, ate)),
+      buscarTudo<{ id: string; contribuinte_id: string; data: string; valor: number; tipo: string; campanha: string | null }>((de, ate) => supabase.from('lancamentos')
+        .select('id, contribuinte_id, data, valor, tipo, campanha').eq('igreja_id', igreja.id).not('contribuinte_id', 'is', null).order('id').range(de, ate)),
     ])
-    setDoCaixa(((l.data ?? []) as { id: string; contribuinte_id: string; data: string; valor: number; tipo: string }[])
+    const lancs = (l.data ?? []) as { id: string; contribuinte_id: string; data: string; valor: number; tipo: string; campanha: string | null }[]
+    // quem só aparece em lançamento de campanha (ex.: oferta externa) não é dizimista nem ofertante da igreja
+    const deCampanha = (x: { campanha: string | null }) => !!x.campanha?.trim()
+    const soCamp = new Set(lancs.filter(deCampanha).map((x) => x.contribuinte_id))
+    for (const x of lancs) if (!deCampanha(x)) soCamp.delete(x.contribuinte_id)
+    setSoCampanha(soCamp)
+    setDoCaixa(lancs.filter((x) => !deCampanha(x))
       .filter((x) => x.tipo === 'dizimo' || x.tipo === 'oferta')
       .map((x) => ({ id: 'l:' + x.id, contribuinte_id: x.contribuinte_id, ano: Number(x.data.slice(0, 4)), mes: Number(x.data.slice(5, 7)), tipo: x.tipo as Tipo, valor: Number(x.valor) })))
     setContribuintes((c.data as Contribuinte[]) ?? [])
@@ -66,6 +73,7 @@ export default function TesRelacao() {
     for (const v of todosValores) tiposDe.set(v.contribuinte_id, (tiposDe.get(v.contribuinte_id) ?? new Set()).add(v.tipo))
     const daRelacao = (contribuintes ?? []).filter((c) => {
       const t = tiposDe.get(c.id)
+      if (!t && soCampanha.has(c.id)) return false
       if (t) return t.has(tipo) // já contribuiu: aparece na relação do que deu
       if (/\(dízimos\)$/.test(c.codigo)) return tipo === 'dizimo'
       if (/\(ofertas\)$/.test(c.codigo)) return tipo === 'oferta'
@@ -87,7 +95,7 @@ export default function TesRelacao() {
     const conta = (s: string) => linhas.filter((l) => l.situacao === s).length
     const nivel = (n: string) => linhas.filter((l) => l.nivel === n).length
     return { linhas, totMes, total: totMes.reduce((s, x) => s + x, 0), ultimoMes, atual, emDia: nivel('emdia'), atencao: nivel('atencao'), afastados: nivel('afastados'), fieis: conta('fieis'), irregulares: conta('irregulares'), nunca: conta('nunca') }
-  }, [contribuintes, todosValores, ano, tipo])
+  }, [contribuintes, todosValores, ano, tipo, soCampanha])
 
   if (!podeFinanceiro(papel)) return <p className="vazio">A tesouraria é visível só pra pastor, tesoureiro e administrador.</p>
   if (!contribuintes) return <div className="spinner" />

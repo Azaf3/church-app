@@ -336,11 +336,41 @@ export function lerRelacoes(abas: { aba: string; tabela: Tabela }[]): RelacaoLid
         linhas.push(atual)
       }
       if (!tem) continue
-      if (!atual) { atual = { codigo: 'Sem código', valores: Array(12).fill(null) }; linhas.push(atual) }
-      // linha sem nome e sem número logo abaixo: é mais um valor da mesma pessoa
+      // linha com valor mas sem nome e sem número: é outra pessoa (não soma na de cima)
+      if (!codigo && !numero) { atual = { codigo: `Sem identificação (linha ${i + 1}, ${tipo === 'dizimo' ? 'dízimos' : 'ofertas'})`, valores: Array(12).fill(null) }; linhas.push(atual) }
       valores.forEach((v, k) => { if (v) atual!.valores[k] = Math.round(((atual!.valores[k] ?? 0) + v) * 100) / 100 })
     }
     out.push({ aba: a.aba, tipo, linhas, totais })
   }
   return out
+}
+
+// parece nome de gente (e não um código anonimizado tipo 477xxx49AL)
+export const pareceNome = (s: string) => /[a-zà-ú]{3,}/i.test(s) && !/x{2,}|\d{2,}/i.test(s) && !/^sem (c[oó]digo|identifica)/i.test(s.trim())
+const MARCA = /\s*\((dízimos|ofertas)\)$/
+export const chaveNome = (s: string) => normalizar(s).replace(MARCA, '').replace(/\s+/g, ' ').trim()
+
+export interface PlanoRelacao {
+  contribuintes: { codigo: string; nome: string | null }[]
+  valores: { codigo: string; tipo: 'dizimo' | 'oferta'; mes: number; valor: number }[]
+}
+// Transforma a relação lida em: quem são as pessoas (código/nome) e os valores de cada mês.
+// Quem só está numa das relações e ainda não deu nada leva a marca dela no código, pra aparecer só na lista certa.
+export function planoDaRelacao(relacoes: RelacaoLida[]): PlanoRelacao {
+  const tipos = new Map<string, Set<string>>()
+  for (const r of relacoes) for (const l of r.linhas) {
+    const k = chaveNome(l.codigo); if (!tipos.has(k)) tipos.set(k, new Set()); tipos.get(k)!.add(r.tipo)
+  }
+  const pessoas = new Map<string, { codigo: string; nome: string | null }>()
+  const valores: PlanoRelacao['valores'] = []
+  for (const r of relacoes) for (const l of r.linhas) {
+    const base = l.codigo.trim()
+    const tem = l.valores.some(Boolean)
+    const emDuas = (tipos.get(chaveNome(base))?.size ?? 0) > 1
+    const codigo = tem || emDuas || MARCA.test(base) ? base : `${base} (${r.tipo === 'dizimo' ? 'dízimos' : 'ofertas'})`
+    const k = normalizar(codigo)
+    if (!pessoas.has(k)) pessoas.set(k, { codigo, nome: pareceNome(base) ? base.replace(MARCA, '') : null })
+    l.valores.forEach((v, m) => { if (v) valores.push({ codigo: pessoas.get(k)!.codigo, tipo: r.tipo, mes: m + 1, valor: v }) })
+  }
+  return { contribuintes: [...pessoas.values()], valores }
 }

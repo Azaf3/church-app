@@ -4,10 +4,12 @@ import type { Lancamento } from './tipos'
 
 export const ENTRADAS = { dizimo: 'Dízimo', oferta: 'Oferta', outro: 'Outra entrada' } as const
 // "de onde veio": mensalidade do SETE (outra entrada no caixa do SETE) aparece separada
-export const ORIGENS = { dizimo: 'Dízimo(s)', oferta: 'Oferta(s)', outro: 'Outras entrada(s)', sete: 'SETE (mensalidades)' } as const
+export const ORIGENS = { dizimo: 'Dízimo(s)', oferta: 'Oferta(s)', outro: 'Outras entrada(s)', sete: 'SETE (mensalidades)', campanha: 'Campanhas' } as const
 export type Origem = keyof typeof ORIGENS
-export const origemDe = (l: Pick<Lancamento, 'tipo' | 'fundo'>): Origem =>
-  l.tipo === 'outro' && l.fundo === 'sete' ? 'sete' : (l.tipo as Origem)
+// entrada de campanha (ex.: ofertas externas pra Missões Pará) fica separada: não soma nos dízimos e ofertas do mês
+export const ehDeCampanha = (l: Pick<Lancamento, 'campanha'>) => !!l.campanha?.trim()
+export const origemDe = (l: Pick<Lancamento, 'tipo' | 'fundo' | 'campanha'>): Origem =>
+  ehDeCampanha(l) ? 'campanha' : l.tipo === 'outro' && l.fundo === 'sete' ? 'sete' : (l.tipo as Origem)
 export const FORMAS = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', transferencia: 'Transferência' } as const
 
 // "pra onde foi": a ordem importa (FGTM fala de prebenda; aluguel do espaço SETE é aluguel)

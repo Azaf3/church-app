@@ -84,12 +84,13 @@ export default function Relatorios() {
   const porEtapa = ETAPAS.map((e) => ({ ...e, n: ativos.filter((p) => p.etapa === e.id).length }))
   const maiorEtapa = Math.max(1, ...porEtapa.map((e) => e.n))
 
-  const soma = (t: Lancamento['tipo']) => d.lancamentos.filter((l) => l.tipo === t).reduce((s, l) => s + Number(l.valor), 0)
+  // entradas de campanha ficam fora dos dízimos e ofertas do mês
+  const soma = (t: Lancamento['tipo']) => d.lancamentos.filter((l) => l.tipo === t && !l.campanha?.trim()).reduce((s, l) => s + Number(l.valor), 0)
   const totalMes = d.lancamentos.filter((l) => l.tipo !== 'saida' && l.tipo !== 'saldo_inicial').reduce((s, l) => s + Number(l.valor), 0)
   const saidasMes = d.lancamentos.filter((l) => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0)
   const variacao = d.lancAnterior ? Math.round(((totalMes - d.lancAnterior) / d.lancAnterior) * 100) : null
   const dizimistas = new Set([
-    ...d.lancamentos.filter((l) => l.tipo === 'dizimo' && (l.contribuinte_id || l.pessoa_id)).map((l) => l.contribuinte_id ?? l.pessoa_id),
+    ...d.lancamentos.filter((l) => l.tipo === 'dizimo' && !l.campanha?.trim() && (l.contribuinte_id || l.pessoa_id)).map((l) => l.contribuinte_id ?? l.pessoa_id),
     ...d.dizimistasRelacao,
   ]).size
 
