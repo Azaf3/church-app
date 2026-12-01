@@ -216,6 +216,7 @@ class Consulta {
   delete() { this.op = 'delete'; return this }
   eq(k: string, v: any) { this.filtros.push((l) => l[k] === v); return this }
   neq(k: string, v: any) { this.filtros.push((l) => l[k] !== v); return this }
+  is(k: string, v: any) { this.filtros.push((l) => (v === null ? l[k] == null : l[k] === v)); return this }
   in(k: string, vs: any[]) { this.filtros.push((l) => vs.includes(l[k])); return this }
   gte(k: string, v: any) { this.filtros.push((l) => l[k] != null && l[k] >= v); return this }
   lte(k: string, v: any) { this.filtros.push((l) => l[k] != null && l[k] <= v); return this }

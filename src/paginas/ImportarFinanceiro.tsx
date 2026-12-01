@@ -84,7 +84,7 @@ export default function ImportarFinanceiro() {
   }, [igreja?.id, mesesSoltos.join()])
   useEffect(() => {
     if (!igreja || !mesesDaPlanilha.length) { setJaLancados(0); return }
-    supabase.from('lancamentos').select('id, data').eq('igreja_id', igreja.id).neq('tipo', 'saldo_inicial')
+    supabase.from('lancamentos').select('id, data').eq('igreja_id', igreja.id).neq('tipo', 'saldo_inicial').is('campanha', null)
       .gte('data', mesesDaPlanilha[0] + '-01').lte('data', mesesDaPlanilha[mesesDaPlanilha.length - 1] + '-31')
       .then(({ data }) => setJaLancados((data ?? []).filter((l: { data: string }) => mesesDaPlanilha.includes(l.data.slice(0, 7))).length))
   }, [igreja?.id, mesesDaPlanilha.join()])
@@ -162,7 +162,8 @@ export default function ImportarFinanceiro() {
     }
     // planilha sobreposta: apaga o que já havia nesses meses antes de gravar
     for (const m of mesesDaPlanilha) {
-      const { error } = await supabase.from('lancamentos').delete().eq('igreja_id', igreja!.id).neq('tipo', 'saldo_inicial')
+      // lançamentos de campanha (ex.: ofertas externas) não estão na planilha: ficam
+      const { error } = await supabase.from('lancamentos').delete().eq('igreja_id', igreja!.id).neq('tipo', 'saldo_inicial').is('campanha', null)
         .gte('data', m + '-01').lte('data', m + '-31')
       if (error) { setErro('Não consegui trocar os lançamentos antigos. Tente de novo.'); setEstado('conferir'); return }
     }
