@@ -391,12 +391,14 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
     const v = Number(valor.replace(/\./g, '').replace(',', '.'))
     if (!v || v <= 0) { setErro('Valor inválido.'); return }
     // dízimo e oferta com nome: liga ao contribuinte da relação (cria se for novo)
-    const relacao = !saida && !saldoIni && (tipo === 'dizimo' || tipo === 'oferta')
+    // entrada de campanha é só campanha: não vira dízimo nem oferta e não entra na relação, mesmo sendo de um dizimista
+    const deCampanha = !saida && !saldoIni && !!campanha.trim()
+    const relacao = !saida && !saldoIni && !deCampanha && (tipo === 'dizimo' || tipo === 'oferta')
     const contrib = relacao ? await resolverContribuinte(igrejaId, quem, contribuintes, pessoas) : null
     if (contrib) novoContribuinte(contrib)
     const pessoaQuem = !saida ? pessoas.find((p) => p.nome.toLowerCase() === quem.trim().toLowerCase()) : undefined
     const reg = {
-      igreja_id: igrejaId, tipo: saldoIni ? 'saldo_inicial' : saida ? 'saida' : tipo, valor: v, data, forma, criado_por: userId, fundo,
+      igreja_id: igrejaId, tipo: saldoIni ? 'saldo_inicial' : saida ? 'saida' : deCampanha ? 'outro' : tipo, valor: v, data, forma, criado_por: userId, fundo,
       pessoa_id: saida ? null : contrib?.pessoa_id ?? pessoaQuem?.id ?? null,
       nome: saida || contrib || pessoaQuem ? null : quem.trim() || null,
       ...(relacao || inicial?.contribuinte_id ? { contribuinte_id: contrib?.id ?? null } : {}),
@@ -425,7 +427,7 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
           {(Object.keys(FUNDOS) as Fundo[]).map((f) => <option key={f} value={f}>{FUNDOS[f]}</option>)}
         </select>
       </label>
-      {!saida && !saldoIni && (
+      {!saida && !saldoIni && !campanha.trim() && (
         <div className="seg">
           {(Object.keys(ENTRADAS) as (keyof typeof ENTRADAS)[]).map((t) => (
             <button type="button" key={t} className={tipo === t ? 'ativo' : ''} onClick={() => setTipo(t)}>{ENTRADAS[t]}</button>
@@ -454,7 +456,7 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
               {pessoas.filter((p) => !contribuintes.some((c) => c.pessoa_id === p.id)).map((p) => <option key={p.id} value={p.nome} />)}
             </datalist>
           </label>
-          {(tipo === 'dizimo' || tipo === 'oferta') && quem.trim() && <p className="dica">Entra também na relação de {tipo === 'dizimo' ? 'dizimistas' : 'ofertantes'}.</p>}
+          {!campanha.trim() && (tipo === 'dizimo' || tipo === 'oferta') && quem.trim() && <p className="dica">Entra também na relação de {tipo === 'dizimo' ? 'dizimistas' : 'ofertantes'}.</p>}
           <label>Observação (opcional)<input value={descricao} onChange={(e) => setDescricao(e.target.value)} /></label>
         </>
       )}
@@ -464,6 +466,7 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
           <datalist id="campanhas">{campanhas.map((c) => <option key={c} value={c} />)}</datalist>
         </label>
       )}
+      {!saida && !saldoIni && campanha.trim() && <p className="dica">Entrada da campanha: não conta como dízimo nem oferta e não vai pra relação de dizimistas.</p>}
       <label>Forma
         <select value={forma} onChange={(e) => setForma(e.target.value as Lancamento['forma'])}>
           {(Object.keys(FORMAS) as Lancamento['forma'][]).map((f) => <option key={f} value={f}>{FORMAS[f]}</option>)}
