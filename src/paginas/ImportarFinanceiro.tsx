@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { buscarTudo } from '../lib/buscarTudo'
 import { useSessao } from '../lib/sessao'
@@ -25,6 +25,7 @@ export default function ImportarFinanceiro() {
   const [linhaCab, setLinhaCab] = useState(0)
   const [mapa, setMapa] = useState<Mapa>({})
   const [pessoas, setPessoas] = useState<PessoaRef[]>([])
+  const volta = useSearchParams()[0].get('volta')
   const [jaLancados, setJaLancados] = useState(0)
   const [mesesFechados, setMesesFechados] = useState<string[]>([])
   const [existentes, setExistentes] = useState<Set<string>>(new Set())
@@ -234,7 +235,7 @@ export default function ImportarFinanceiro() {
           <h1 className="titulo">Pronto!</h1>
           <p className="suave">{importados.n} lançamentos entraram na tesouraria{importados.rel > 0 && <>, e a relação de dizimistas e ofertantes foi atualizada</>}.</p>
           <div className="acoes">
-            <Link className="btn btn-primario" to="/financeiro">Ver a tesouraria</Link>
+            <Link className="btn btn-primario" to={volta === 'relacao' ? '/financeiro/relacao' : '/financeiro'}>{volta === 'relacao' ? 'Ver a relação' : 'Ver a tesouraria'}</Link>
             <button className="btn" onClick={recomecar}>Mandar outra planilha</button>
           </div>
         </div>

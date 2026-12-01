@@ -119,6 +119,7 @@ export default function TesRelacao() {
           <select className="sel-ano" value={ano} onChange={(e) => setAno(Number(e.target.value))}>
             {anos.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
+          <Link className="btn" to="/financeiro/importar?volta=relacao" title="A relação da planilha substitui a do ano inteiro">Subir planilha da relação</Link>
           <button className="btn" onClick={() => window.print()}>Imprimir / PDF</button>
           <button className="btn btn-primario" onClick={() => setFicha('novo')}>+ Contribuinte</button>
         </div>
