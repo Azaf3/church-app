@@ -37,7 +37,7 @@ export async function baixarRelacao({ igreja, ano, comCodigo, abas }: { igreja: 
         ...a.totMes.map((v) => ({ value: v, type: Number, format: '#,##0.00', fontWeight: 'bold' as const })),
         { value: a.totMes.reduce((s, v) => s + v, 0), type: Number, format: '#,##0.00', fontWeight: 'bold' as const }],
       [],
-      ...(diz ? [[{ value: `Situação contada do primeiro dízimo do ano até ${MESES[Math.max(0, a.fim - 1)]}: em dia = todos os meses; faltou = 1 mês; inadimplente = 2 meses ou mais.`, color: '#666666' }]] : []),
+      ...(diz ? [[{ value: `Situação contada de janeiro até ${MESES[Math.max(0, a.fim - 1)]}: em dia = todos os meses; faltou = 1 mês; inadimplente = 2 meses ou mais.`, color: '#666666' }]] : []),
     ]
     return { data: dados, sheet: diz ? 'Dizimistas' : 'Ofertantes', columns: [{ width: comCodigo ? 10 : 34 }, ...(diz ? [{ width: 26 }] : []), ...MESES.map(() => ({ width: 10 })), { width: 12 }], stickyRowsCount: 3 }
   })

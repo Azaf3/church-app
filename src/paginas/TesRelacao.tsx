@@ -83,7 +83,7 @@ export default function TesRelacao() {
       if (/\(ofertas\)$/.test(c.codigo)) return tp === 'oferta'
       return true // sem valor nenhum ainda: aparece nas duas
     })
-    // situação do dizimista, do primeiro dízimo do ano até o último mês com dados da relação:
+    // situação do dizimista, de janeiro até o último mês com dados da relação (como o tesoureiro conta):
     // em dia = todos os meses; atenção = faltou 1 mês; inadimplente = faltaram 2 meses ou mais
     const hoje = new Date()
     const atual = ano < hoje.getFullYear() ? 12 : ano > hoje.getFullYear() ? 1 : hoje.getMonth() + 1
@@ -94,8 +94,7 @@ export default function TesRelacao() {
       const total = vals.reduce((s: number, x) => s + (x ?? 0), 0)
       const situacao = meses === 0 ? 'nunca' : ultimoMes && meses >= Math.ceil(ultimoMes * 0.75) ? 'fieis' : 'irregulares'
       const ultimo = vals.reduce((u: number, x, k) => (x ? k + 1 : u), 0)
-      const primeiro = vals.findIndex((x) => x) + 1
-      const faltando = primeiro ? Array.from({ length: Math.max(0, fim - primeiro + 1) }, (_, k) => primeiro + k).filter((m) => !vals[m - 1]) : []
+      const faltando = meses ? Array.from({ length: fim }, (_, k) => k + 1).filter((m) => !vals[m - 1]) : []
       const nivel = meses === 0 ? 'nunca' : faltando.length === 0 ? 'emdia' : faltando.length === 1 ? 'atencao' : 'afastados'
       return { c, vals, meses, total, situacao, ultimo, nivel, faltando }
     })
@@ -161,7 +160,7 @@ export default function TesRelacao() {
             {tipo === 'dizimo' ? (
               <>
                 <button className={'numero' + (filtro === 'emdia' ? ' ativo' : '')} onClick={() => setFiltro(filtro === 'emdia' ? 'todos' : 'emdia')}>
-                  <span>🟢 Em dia</span><strong className="pos">{r.emDia}</strong><small>todos os meses até {MES3[Math.max(0, r.fim - 1)]}</small></button>
+                  <span>🟢 Em dia</span><strong className="pos">{r.emDia}</strong><small>todos os meses, de jan a {MES3[Math.max(0, r.fim - 1)]}</small></button>
                 <button className={'numero' + (filtro === 'atencao' ? ' ativo' : '')} onClick={() => setFiltro(filtro === 'atencao' ? 'todos' : 'atencao')}>
                   <span>🟡 Faltou 1 mês</span><strong className="ambar">{r.atencao}</strong><small>deixou de dar em um mês</small></button>
                 <button className={'numero' + (filtro === 'afastados' ? ' ativo' : '')} onClick={() => setFiltro(filtro === 'afastados' ? 'todos' : 'afastados')}>
@@ -181,11 +180,13 @@ export default function TesRelacao() {
           </div>
 
           <section className="painel">
-            <h2>{tipo === 'dizimo' ? 'Dízimos' : 'Ofertas'} por mês</h2>
+            <h2>{tipo === 'dizimo' ? 'Dízimos' : 'Ofertas'} por mês (R$)</h2>
             <div className="grafico-ano baixo">
               {r.totMes.map((v, i) => (
                 <div key={i} className="ga-mes" title={`${MES3[i]}: ${dinheiro(v)}`}>
-                  <div className="ga-barras"><i className={'ga-sozinha ' + (tipo === 'dizimo' ? 'ga-diz' : 'ga-ofe')} style={{ height: `${(v / maior) * 100}%` }} /></div>
+                  <div className="ga-barras ga-com-valor">
+                    {v > 0 && <b className="ga-valor"><span className="ga-cheio">{numero(Math.round(v))}</span><span className="ga-curto">{curto(v)}</span></b>}
+                    <i className={'ga-sozinha ' + (tipo === 'dizimo' ? 'ga-diz' : 'ga-ofe')} style={{ height: `calc(${(v / maior) * 100}% - ${(v / maior) * 18}px)` }} /></div>
                   <span>{MES3[i]}</span>
                 </div>
               ))}
@@ -345,6 +346,8 @@ function FormContribuinte({ inicial, pessoas, salvar, apagar }: {
   )
 }
 
+// valor curto pra caber em cima da barra no celular (8.718 → 8,7k)
+const curto = (v: number) => v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : String(Math.round(v))
 const numero = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })
 
 // meses alternados com um fundo bem leve, pra separar as colunas
