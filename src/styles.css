@@ -1243,3 +1243,12 @@ details.painel > summary h2 { display: inline; }
 .ga-curto { display: none; }
 @media (max-width: 700px) { .ga-cheio { display: none; } .ga-curto { display: inline; } .ga-valor { font-size: 9.5px; } }
 @media print { .ga-cheio { display: inline; } .ga-curto { display: none; } }
+
+/* relação de quem contribuiu na campanha */
+.tabela-camp { width: 100%; border-collapse: collapse; margin-top: .5rem; font-size: .95rem; }
+.tabela-camp th, .tabela-camp td { padding: .45rem .5rem; border-bottom: 1px solid var(--linha, #e4e8e5); text-align: left; }
+.tabela-camp thead th { font-size: .8rem; color: var(--suave); font-weight: 600; }
+.tabela-camp .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tabela-camp tfoot th { border-bottom: 0; border-top: 2px solid var(--linha, #cfd6d2); }
+.cabecalho-painel { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.cabecalho-painel h2 { margin: 0; }

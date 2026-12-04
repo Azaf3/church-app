@@ -459,6 +459,7 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
             </datalist>
           </label>
           {!campanha.trim() && (tipo === 'dizimo' || tipo === 'oferta') && quem.trim() && <p className="dica">Entra também na relação de {tipo === 'dizimo' ? 'dizimistas' : 'ofertantes'}.</p>}
+          {!!campanha.trim() && <p className="dica">Coloque quem deu: o nome aparece na relação da campanha, na aba Campanhas.</p>}
           <label>Observação (opcional)<input value={descricao} onChange={(e) => setDescricao(e.target.value)} /></label>
         </>
       )}

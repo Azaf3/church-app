@@ -86,6 +86,35 @@ export default function TesCampanhas() {
         </div>
       )}
 
+      {atual && (() => {
+        // relação da campanha: só pra ver quem contribuiu, não entra no caixa nem na relação de dizimistas
+        const porNome = new Map<string, { nome: string; total: number; vezes: number }>()
+        for (const l of atual.ls.filter(ehEntrada)) {
+          const nome = (l.nome ?? '').trim() || 'Sem nome'
+          const k = nome.toLowerCase()
+          const x = porNome.get(k) ?? { nome, total: 0, vezes: 0 }
+          x.total += Number(l.valor); x.vezes += 1; porNome.set(k, x)
+        }
+        const rel = [...porNome.values()].sort((a, b) => (a.nome === 'Sem nome' ? 1 : b.nome === 'Sem nome' ? -1 : a.nome.localeCompare(b.nome, 'pt-BR')))
+        if (!rel.length) return null
+        return (
+          <section className="painel">
+            <div className="cabecalho-painel">
+              <h2>Quem contribuiu · {atual.nome}</h2>
+              <button className="btn btn-mini sem-impressao" onClick={() => window.print()}>Imprimir / PDF</button>
+            </div>
+            <p className="suave">Só pra consulta: estes valores não entram no caixa nem na relação de dizimistas e ofertantes.</p>
+            <table className="tabela-camp">
+              <thead><tr><th>Nome</th><th className="num">Valor</th></tr></thead>
+              <tbody>{rel.map((x) => (
+                <tr key={x.nome}><td>{x.nome}{x.vezes > 1 && <small className="suave"> · {x.vezes} vezes</small>}</td><td className="num">{dinheiro(x.total)}</td></tr>
+              ))}</tbody>
+              <tfoot><tr><th>Total · {rel.filter((x) => x.nome !== 'Sem nome').length} {rel.length === 1 ? 'pessoa' : 'pessoas'}</th><th className="num">{dinheiro(atual.ent)}</th></tr></tfoot>
+            </table>
+          </section>
+        )
+      })()}
+
       {atual && (
         <section className="painel">
           <h2>Lançamentos · {atual.nome}</h2>
@@ -94,7 +123,7 @@ export default function TesCampanhas() {
             {atual.ls.map((l) => (
               <li key={l.id} className="item">
                 <span className="hora">{dataBR(l.data)}</span>
-                <div className="item-texto"><strong>{l.descricao || l.nome || (ehSaida(l) ? l.categoria : 'Entrada') || '—'}</strong></div>
+                <div className="item-texto"><strong>{l.nome || l.descricao || (ehSaida(l) ? l.categoria : 'Entrada') || '—'}</strong>{l.nome && l.descricao && <small className="suave">{l.descricao}</small>}</div>
                 <strong className={'valor ' + (ehSaida(l) ? 'neg' : 'pos')}>{ehSaida(l) ? '−' : '+'} {dinheiro(Number(l.valor))}</strong>
                 <div className="acoes-campanha sem-impressao">
                   {confirmar === l.id ? (
