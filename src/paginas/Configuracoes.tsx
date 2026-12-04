@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useSessao } from '../lib/sessao'
 import { aplicarTema, corDoLogo, prepararLogo, tonsDaCor } from '../lib/tema'
 import { podeEquipe } from '../lib/util'
+import { baixarJson, baixarPlanilha, lerTudo } from '../lib/copiaSeguranca'
 
 const SUGESTOES = ['#1f5c4c', '#1e4fa3', '#6b2fa0', '#a3292f', '#b8641c', '#0f6e7a', '#2b2d42', '#7a5230']
 
@@ -86,6 +87,8 @@ export default function Configuracoes() {
           <label>Nome da igreja<input value={nome} onChange={(e) => { setNome(e.target.value); setEstado('') }} /></label>
           <label>Cidade<input value={cidade} onChange={(e) => { setCidade(e.target.value); setEstado('') }} /></label>
         </section>
+
+        {papel === 'admin' && <CopiaSeguranca />}
       </div>
 
       <div className="barra-fixa">
@@ -96,5 +99,35 @@ export default function Configuracoes() {
         </button>
       </div>
     </>
+  )
+}
+
+// cópia de tudo pra guardar fora do Supabase (o plano grátis não tem backup pra baixar)
+function CopiaSeguranca() {
+  const [andamento, setAndamento] = useState('')
+  const [erro, setErro] = useState('')
+  async function gerar(tipo: 'json' | 'xlsx') {
+    setErro(''); setAndamento('Lendo os dados…')
+    try {
+      const dados = await lerTudo((f, t) => setAndamento(`Lendo os dados… ${f} de ${t}`))
+      setAndamento('Montando o arquivo…')
+      if (tipo === 'json') baixarJson(dados); else await baixarPlanilha(dados)
+      const n = Object.values(dados).reduce((s, l) => s + l.length, 0)
+      setAndamento(`Pronto: ${n} registros salvos no arquivo.`)
+    } catch {
+      setAndamento(''); setErro('Não deu pra gerar a cópia. Confira a internet e tente de novo.')
+    }
+  }
+  const ocupado = andamento.startsWith('Lendo') || andamento.startsWith('Montando')
+  return (
+    <section className="painel form">
+      <h2>Cópia de segurança</h2>
+      <p className="suave">Baixa tudo do app (fichas, agenda, tesouraria, relação, SETE) pra guardar no computador ou no Google Drive. Faça uma vez por mês.</p>
+      <button type="button" className="btn btn-primario" disabled={ocupado} onClick={() => gerar('json')}>Baixar cópia completa (.json)</button>
+      <button type="button" className="btn" disabled={ocupado} onClick={() => gerar('xlsx')}>Baixar em planilha (.xlsx)</button>
+      <p className="dica">A cópia completa é a que serve pra restaurar o app se algo der errado. A planilha é só pra abrir e conferir. Os arquivos têm dados pessoais: guarde num lugar seguro e não compartilhe.</p>
+      {andamento && <p className="ok">{andamento}</p>}
+      {erro && <p className="erro">{erro}</p>}
+    </section>
   )
 }
