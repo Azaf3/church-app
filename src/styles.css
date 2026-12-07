@@ -1252,3 +1252,11 @@ details.painel > summary h2 { display: inline; }
 .tabela-camp tfoot th { border-bottom: 0; border-top: 2px solid var(--linha, #cfd6d2); }
 .cabecalho-painel { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .cabecalho-painel h2 { margin: 0; }
+
+/* cartão do visitante */
+.seg-quebra { flex-wrap: wrap; }
+.marcar { display: grid; gap: .5rem; }
+.marcar-item { display: flex !important; flex-direction: row !important; align-items: center; gap: .6rem; font-weight: 500; padding: .65rem .8rem; border: 1px solid var(--linha, #dfe6e0); border-radius: 10px; background: var(--fundo-campo, #fff); cursor: pointer; }
+.marcar-item input { width: 1.15rem; height: 1.15rem; accent-color: var(--verde, #2b6439); margin: 0; }
+.marcar-item:has(input:checked) { border-color: var(--verde, #2b6439); background: var(--salvia, #eef3ee); }
+.tags-cartao { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }

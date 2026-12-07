@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useSessao } from '../lib/sessao'
 import type { Pessoa } from '../lib/tipos'
 import { ETAPAS } from '../lib/util'
+import { CamposVisitante, type Cartao } from './CamposVisitante'
 import { ESCOLARIDADES, FAIXAS_RENDA, cpfValido, formatarCpf, lerSensiveis, podeVerSensiveis, salvarSensiveis } from '../lib/sensiveis'
 
 type Dados = Partial<Pessoa>
@@ -58,6 +59,10 @@ export default function FormPessoa({ inicial, tipoPadrao = 'visitante', salvo }:
       proximo_passo: d.proximo_passo ?? null,
       prazo: d.prazo ?? null,
       observacoes: d.observacoes ?? null,
+      // cartão do visitante
+      primeira_visita: d.primeira_visita ?? null, convidado_por: d.convidado_por ?? null, estado_civil: d.estado_civil ?? null,
+      instagram: d.instagram ?? null, faixa_etaria: d.faixa_etaria ?? null, frequenta_igreja: d.frequenta_igreja ?? null,
+      outra_igreja: d.outra_igreja ?? null, interesses: d.interesses ?? [], visita_dia: d.visita_dia ?? null, visita_horario: d.visita_horario ?? null,
     }
     const q = inicial
       ? supabase.from('pessoas').update(registro).eq('id', inicial.id).select().single()
@@ -83,7 +88,14 @@ export default function FormPessoa({ inicial, tipoPadrao = 'visitante', salvo }:
       <label>Nome<input {...campo('nome')} autoFocus={!inicial} /></label>
       <label>WhatsApp<input {...campo('telefone')} inputMode="tel" placeholder="(61) 99999-0000" /></label>
       <label>Endereço<input {...campo('endereco')} /></label>
-      <label>Nascimento<input type="date" {...campo('nascimento')} /></label>
+      {d.tipo !== 'visitante' && <label>Nascimento<input type="date" {...campo('nascimento')} /></label>}
+
+      {d.tipo === 'visitante' && (
+        <details className="detalhes" open>
+          <summary>Cartão do visitante</summary>
+          <div className="form"><CamposVisitante v={d as Cartao} mudar={(c) => setD({ ...d, ...c })} semEmail /></div>
+        </details>
+      )}
 
       <details className="detalhes" open={!!(d.email || d.data_batismo || d.cidade)}>
         <summary>Ficha de membro</summary>

@@ -8,11 +8,11 @@ import { CULTOS } from '../config'
 import BotaoWhats from '../componentes/BotaoWhats'
 import Folha from '../componentes/Folha'
 import FormPessoa from '../componentes/FormPessoa'
+import { CamposVisitante, cartaoVazio, type Cartao } from '../componentes/CamposVisitante'
 import Icone from '../componentes/Icone'
 import LogoIgreja from '../componentes/LogoIgreja'
 
 type Aba = 'visitantes' | 'fichas' | 'documentos' | 'avisos'
-const COMO = ['Convite de alguém', 'Família', 'Redes sociais', 'Passou na frente', 'Evento da igreja', 'Outro']
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 
 // data do último culto (domingo ou sexta), hoje se for dia de culto
@@ -62,9 +62,8 @@ function Visitantes({ pessoas, mudou }: { pessoas: Pessoa[]; mudou: () => void }
   const { igreja, userId } = useSessao()
   const [nome, setNome] = useState('')
   const [tel, setTel] = useState('')
-  const [visita, setVisita] = useState(ultimoCulto())
-  const [como, setComo] = useState('')
-  const [quem, setQuem] = useState('')
+  const novoCartao = (): Cartao => ({ ...cartaoVazio(), primeira_visita: ultimoCulto() })
+  const [cartao, setCartao] = useState<Cartao>(novoCartao)
   const [obs, setObs] = useState('')
   const [ok, setOk] = useState('')
   const [erro, setErro] = useState('')
@@ -76,12 +75,12 @@ function Visitantes({ pessoas, mudou }: { pessoas: Pessoa[]; mudou: () => void }
     const { error } = await supabase.from('pessoas').insert({
       igreja_id: igreja!.id, nome: nome.trim(), telefone: tel.trim() || null, tipo: 'visitante',
       etapa: 'novo', proximo_passo: 'Fazer o primeiro contato', prazo: iso(prazo),
-      primeira_visita: visita || null, como_conheceu: como || null, convidado_por: quem.trim() || null,
+      ...cartao, convidado_por: cartao.convidado_por?.trim() || null,
       observacoes: obs.trim() || null, responsavel_id: null, ativo: true,
     })
     if (error) { setErro(/column|schema cache/.test(error.message) ? 'Falta rodar a migração mais nova no Supabase.' : 'Não deu pra salvar.'); return }
     setOk(`${primeiroNome(nome)} foi registrado(a) e já está na Jornada.`)
-    setNome(''); setTel(''); setComo(''); setQuem(''); setObs('')
+    setNome(''); setTel(''); setCartao(novoCartao()); setObs('')
     mudou()
     void userId
   }
@@ -95,22 +94,8 @@ function Visitantes({ pessoas, mudou }: { pessoas: Pessoa[]; mudou: () => void }
         <h2>Registrar visitante</h2>
         <form className="form" onSubmit={registrar}>
           <label>Nome *<input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" /></label>
-          <div className="linha-2">
-            <label>Celular (WhatsApp)<input inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(61) 99999-0000" /></label>
-            <label>Primeira visita<input type="date" value={visita} onChange={(e) => setVisita(e.target.value)} /></label>
-          </div>
-          <label>Como conheceu a igreja
-            <select value={como} onChange={(e) => setComo(e.target.value)}>
-              <option value="">Escolha</option>
-              {COMO.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          {(como === 'Convite de alguém' || como === 'Família') && (
-            <label>Quem convidou
-              <input list="sec-pessoas" value={quem} onChange={(e) => setQuem(e.target.value)} placeholder="Nome de quem trouxe" />
-              <datalist id="sec-pessoas">{pessoas.filter((p) => p.tipo === 'membro').map((p) => <option key={p.id} value={p.nome} />)}</datalist>
-            </label>
-          )}
+          <label>Celular (WhatsApp)<input inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(61) 99999-0000" /></label>
+          <CamposVisitante v={cartao} mudar={setCartao} />
           <label>Observação<input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: veio com a esposa e 2 filhos" /></label>
           {erro && <p className="erro">{erro}</p>}
           {ok && <p className="fech-ok">{ok}</p>}
@@ -128,7 +113,7 @@ function Visitantes({ pessoas, mudou }: { pessoas: Pessoa[]; mudou: () => void }
                 <div className="item-texto">
                   <strong>{p.nome}</strong>
                   <span>
-                    {[p.como_conheceu, p.convidado_por && `por ${p.convidado_por}`].filter(Boolean).join(' ') || 'sem detalhes'}
+                    {[p.como_conheceu, p.convidado_por && `convidado(a) por ${p.convidado_por}`, (p.interesses ?? []).includes('visita') && 'quer visita'].filter(Boolean).join(' · ') || 'sem detalhes'}
                     {p.etapa && <em className="tag tag-linha">{ETAPAS.find((e) => e.id === p.etapa)?.nome}</em>}
                   </span>
                 </div>

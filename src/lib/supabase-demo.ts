@@ -21,6 +21,16 @@ function niver(offsetDias: number, ano: number) {
 
 // ---------- Dados de exemplo ----------
 const IG = 'igreja-esperanca'
+// como o gatilho do banco real: "quero receber uma visita" vira "entrar em contato" no Meu dia do pastor
+function querVisita(l: Linha, antes?: Linha) {
+  if (!(l.interesses ?? []).includes('visita')) return
+  if (antes && (antes.interesses ?? []).includes('visita') && antes.visita_dia === l.visita_dia && antes.visita_horario === l.visita_horario) return
+  const [, m, d] = (l.visita_dia ?? '').split('-')
+  l.proximo_passo = 'Entrar em contato: quer receber visita' + (l.visita_dia ? ` em ${d}/${m}` : '') + (l.visita_horario ? ` às ${l.visita_horario}` : '')
+  l.prazo = new Date().toLocaleDateString('sv-SE')
+  l.responsavel_id ??= EU
+}
+
 const EU = 'u-pastor', ANA = 'u-ana', CARLOS = 'u-carlos', PAULA = 'u-paula'
 
 const nomes: [string, string, 'membro' | 'visitante', string | null, string | null, string | null, number | null][] = [
@@ -240,9 +250,14 @@ class Consulta {
       if (this.tabela === 'pedidos' || this.tabela === 'confirmacoes') res.forEach(preencherAutor)
       // como o gatilho do banco real: cada contribuinte novo ganha um código sorteado
       if (this.tabela === 'contribuintes') res.forEach((l) => { while (!l.cod_publico || t.some((x) => x.cod_publico === l.cod_publico)) l.cod_publico = 'C-' + (1000 + Math.floor(Math.random() * 9000)) })
+      if (this.tabela === 'pessoas') res.forEach((l) => querVisita(l))
       t.push(...res)
     } else if (this.op === 'update') {
-      res = t.filter(casa); res.forEach((l) => Object.assign(l, this.dados, this.tabela === 'pedidos' ? { atualizado_em: agora() } : {}))
+      res = t.filter(casa); res.forEach((l) => {
+        const antes = { ...l }
+        Object.assign(l, this.dados, this.tabela === 'pedidos' ? { atualizado_em: agora() } : {})
+        if (this.tabela === 'pessoas') querVisita(l, antes)
+      })
     } else if (this.op === 'delete') {
       res = t.filter(casa); db[this.tabela] = t.filter((l) => !casa(l))
     } else {

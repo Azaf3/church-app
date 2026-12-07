@@ -51,6 +51,15 @@ export interface Pessoa {
   primeira_visita?: string | null
   como_conheceu?: string | null
   convidado_por?: string | null
+  // cartão do visitante
+  estado_civil?: string | null
+  instagram?: string | null
+  faixa_etaria?: 'crianca' | 'adolescente' | 'jovem' | 'adulto' | 'idoso' | null
+  frequenta_igreja?: boolean | null
+  outra_igreja?: string | null
+  interesses?: string[] | null
+  visita_dia?: string | null
+  visita_horario?: string | null
 }
 
 export interface Contato {

@@ -6,6 +6,9 @@ import App from './App'
 import './fontes.css'
 import './styles.css'
 
+// link ou QR code do visitante (…/?visitante): o cadastro já abre como visitante, mesmo depois do login com Google
+try { if (new URLSearchParams(location.search).has('visitante')) sessionStorage.setItem('cadastro-tipo', 'visitante') } catch { /* sem storage */ }
+
 // Na demo (página única, sem servidor) as rotas ficam só em memória
 const Router = import.meta.env.MODE === 'demo' ? MemoryRouter : BrowserRouter
 

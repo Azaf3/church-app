@@ -9,6 +9,7 @@ import { EditarConvite } from '../componentes/EditarAcesso'
 import { formatarCpf, lerSensiveis, podeVerSensiveis, type Sensiveis } from '../lib/sensiveis'
 import Folha from '../componentes/Folha'
 import FormPessoa from '../componentes/FormPessoa'
+import { RespostasVisitante } from '../componentes/CamposVisitante'
 import BotaoWhats from '../componentes/BotaoWhats'
 import Icone from '../componentes/Icone'
 
@@ -115,6 +116,8 @@ export default function Ficha() {
         {p.aluno_ebd != null && <div><dt>Aluno da EBD</dt><dd>{p.aluno_ebd ? 'Sim' : 'Não'}</dd></div>}
         {p.observacoes && <div className="largo"><dt>Observações</dt><dd>{p.observacoes}</dd></div>}
       </dl>
+
+      {p.tipo === 'visitante' && <RespostasVisitante p={p} />}
 
       <h2 className="secao">Histórico de cuidado</h2>
       {contatos.length === 0 && <p className="vazio">Nenhum contato registrado ainda.</p>}
