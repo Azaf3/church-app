@@ -97,3 +97,18 @@ export const mesDia = (nasc: string) => nasc.slice(5, 10)
 
 export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho',
   'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+
+// valor digitado em reais: aceita vírgula OU ponto pros centavos (o teclado numérico de
+// alguns celulares Samsung não tem vírgula). "389.04" e "389,04" = 389,04; "1.500" e "1.500,50" = milhar.
+export function lerDinheiro(t: string): number {
+  const s = t.trim().replace(/[R$\s]/g, '')
+  if (!s) return NaN
+  const v = s.lastIndexOf(','), p = s.lastIndexOf('.')
+  let dec: ',' | '.' | null = null
+  if (v >= 0 && p >= 0) dec = v > p ? ',' : '.'
+  else if (v >= 0) dec = ','
+  else if (p >= 0) dec = s.split('.').length === 2 && s.length - p - 1 !== 3 ? '.' : null
+  const mil = dec === ',' ? '.' : dec === '.' ? ',' : /[.,]/
+  const limpo = s.split(mil).join('')
+  return Number(dec ? limpo.replace(dec, '.') : limpo)
+}

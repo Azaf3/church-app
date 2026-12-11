@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { buscarTudo } from '../lib/buscarTudo'
 import { useSessao } from '../lib/sessao'
 import type { Contribuicao, Contribuinte, Pessoa } from '../lib/tipos'
-import { dinheiro, podeFinanceiro } from '../lib/util'
+import { dinheiro, podeFinanceiro, lerDinheiro } from '../lib/util'
 import Folha from '../componentes/Folha'
 import TesAbas from '../componentes/TesAbas'
 import { baixarRelacao } from '../lib/planilhaRelacao'
@@ -276,7 +276,7 @@ function FormValor({ atual, tipo, doCaixa, salvar }: { atual?: Contribuicao; tip
   const [erro, setErro] = useState('')
   function enviar(e: FormEvent) {
     e.preventDefault()
-    const v = valor.trim() ? Number(valor.replace(/\./g, '').replace(',', '.')) : null
+    const v = valor.trim() ? lerDinheiro(valor) : null
     if (v !== null && (!v || v < 0)) { setErro('Valor inválido.'); return }
     salvar(v || null)
   }

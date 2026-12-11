@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { normalizar } from '../lib/importar'
 import type { DespesaFixa, Lancamento } from '../lib/tipos'
 import { FUNDOS, NOMES_CATEGORIAS, OUTRAS, adivinharCategoria, ehSaida, type Fundo } from '../lib/tesouraria'
-import { dataBR, dinheiro, MESES } from '../lib/util'
+import { dataBR, dinheiro, MESES, lerDinheiro } from '../lib/util'
 
 // "Prebenda pastoral (parcial)" e "Prebenda pastoral (total)" são a mesma despesa
 const PARCIAL = /\b(parcial|total|restante|final)\b/gi
@@ -12,7 +12,7 @@ const chave = (d: string | null) => normalizar(limpar(d ?? '').replace(/[()]/g, 
 // parcelas ("2 de 4") não são despesa fixa
 const ehParcela = (d: string | null) => /\d+\s*de\s*\d+/i.test(d ?? '')
 const ultimoDia = (mes: string) => { const [a, m] = mes.split('-').map(Number); return new Date(a, m, 0).getDate() }
-const lerValor = (t: string) => Number(t.replace(/\./g, '').replace(',', '.'))
+const lerValor = (t: string) => lerDinheiro(t)
 const mostrar = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 // despesas que se repetem todo mês: confere os valores e lança todas de uma vez

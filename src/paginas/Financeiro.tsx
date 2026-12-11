@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { buscarTudo } from '../lib/buscarTudo'
 import { useSessao } from '../lib/sessao'
 import type { Contribuinte, Fechamento, Lancamento, Pessoa } from '../lib/tipos'
-import { MESES, dataBR, dinheiro, hojeISO, podeFinanceiro } from '../lib/util'
+import { MESES, dataBR, dinheiro, hojeISO, podeFinanceiro, lerDinheiro } from '../lib/util'
 import { ENTRADAS, ORIGENS, ehDeCampanha, origemDe, type Origem, FORMAS, FUNDOS, NOMES_CATEGORIAS, OUTRAS, adivinharCategoria, ehEntrada, ehSaida, ehSaldoInicial, mesCurto, mesesAte, somar, type Fundo } from '../lib/tesouraria'
 import Folha from '../componentes/Folha'
 import Contador from '../componentes/Contador'
@@ -390,7 +390,7 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
-    const v = Number(valor.replace(/\./g, '').replace(',', '.'))
+    const v = lerDinheiro(valor)
     if (!v || v <= 0) { setErro('Valor inválido.'); return }
     // dízimo e oferta com nome: liga ao contribuinte da relação (cria se for novo)
     // entrada de campanha é só campanha: não vira dízimo nem oferta e não entra na relação, mesmo sendo de um dizimista
@@ -437,7 +437,8 @@ function FormLancamento({ modo, inicial, fundoPadrao = 'geral', igrejaId, userId
         </div>
       )}
       <div className="linha-2">
-        <label>Valor (R$)<input inputMode="decimal" required value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" autoFocus={!inicial} /></label>
+        <label>Valor (R$)<input inputMode="decimal" required value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" autoFocus={!inicial} />
+          {valor.trim() && <small className="valor-lido">{Number.isFinite(lerDinheiro(valor)) ? `Vai ser lançado: ${dinheiro(lerDinheiro(valor))}` : 'Valor inválido'}</small>}</label>
         <label>Data<input type="date" required value={data} onChange={(e) => setData(e.target.value)} /></label>
       </div>
       {saida ? (
@@ -513,7 +514,7 @@ function LinhaRapida({ mes, visao, igrejaId, userId, pessoas, contribuintes, nov
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
-    const v = Number(valor.replace(/\./g, '').replace(',', '.'))
+    const v = lerDinheiro(valor)
     if (!v || v <= 0) { setErro('Valor inválido.'); return }
     setSalvando(true); setErro('')
     const saida = tipo === 'saida'
@@ -577,7 +578,7 @@ function FormFechamento({ modo, mes, saldoLivro, atual, igrejaId, userId, nome, 
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const v = banco.trim() ? Number(banco.replace(/\./g, '').replace(',', '.')) : null
+  const v = banco.trim() ? lerDinheiro(banco) : null
   const dif = v === null || Number.isNaN(v) ? null : Math.round((v - saldoLivro) * 100) / 100
 
   async function enviar(e: FormEvent) {

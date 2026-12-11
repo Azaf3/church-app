@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSessao } from '../lib/sessao'
 import type { Pessoa } from '../lib/tipos'
-import { MESES, dataBR, dinheiro, hojeISO, podeFinanceiro } from '../lib/util'
+import { MESES, dataBR, dinheiro, hojeISO, podeFinanceiro, lerDinheiro } from '../lib/util'
 import Folha from '../componentes/Folha'
 import Icone from '../componentes/Icone'
 import BotaoWhats from '../componentes/BotaoWhats'
@@ -242,7 +242,7 @@ function FormTurma({ igrejaId, salvo }: { igrejaId: string; salvo: (t: Turma) =>
   const [matricula, setMatricula] = useState('')
   const [mensalidade, setMensalidade] = useState('')
   const [erro, setErro] = useState('')
-  const num = (v: string) => (v.trim() ? Number(v.replace(/\./g, '').replace(',', '.')) : null)
+  const num = (v: string) => (v.trim() ? lerDinheiro(v) : null)
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -345,7 +345,7 @@ function FormPagamento({ igrejaId, userId, turma, aluno, referencia, atual, pron
 
   async function salvar(situacao: 'pago' | 'isento') {
     setSalvando(true); setErro('')
-    const v = situacao === 'pago' ? Number(valor.replace(/\./g, '').replace(',', '.')) : null
+    const v = situacao === 'pago' ? lerDinheiro(valor) : null
     if (situacao === 'pago' && (!v || v <= 0)) { setErro('Coloque o valor pago.'); setSalvando(false); return }
     await limparLancamento()
     let lancamento_id: string | null = null
